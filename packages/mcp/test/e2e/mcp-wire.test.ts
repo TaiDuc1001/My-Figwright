@@ -209,6 +209,8 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
       const names = (((await c.send('tools/list')).result?.tools ?? []) as AdvertisedTool[]).map(
         t => t.name,
       );
+      const readme = readFileSync(join(import.meta.dirname, '../../../../README.md'), 'utf8');
+      expect(readme).toContain(`${names.length}-tool catalog`);
       expect(names).toContain('slides_build');
       expect(names).toContain('design_bounds');
       expect(names).not.toContain('get_nodes_info');
