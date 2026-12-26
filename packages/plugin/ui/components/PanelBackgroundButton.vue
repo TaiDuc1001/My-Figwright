@@ -29,7 +29,8 @@ const { runInBackground } = usePanelWindow();
 -->
 <template>
   <button
-    class="-my-1 shrink-0 rounded p-1 text-faint transition-colors duration-150 hover:bg-hover hover:text-fg"
+    type="button"
+    class="-my-1 shrink-0 rounded p-1 text-faint transition-colors duration-150 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
     title="Run in background — hides the panel; the relay stays connected. Reopen by running the plugin again."
     aria-label="Run in background"
     @click="runInBackground"

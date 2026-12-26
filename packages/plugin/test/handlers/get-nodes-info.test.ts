@@ -24,6 +24,32 @@ const fakeFigma = (lookup: Record<string, BaseNode | null>): typeof figma =>
   }) as unknown as typeof figma;
 
 describe('get_nodes_info handler', () => {
+  it('reads bounds in order without walking children or styles', async () => {
+    const node = fake({ type: 'FRAME', rotation: 15, visible: false });
+    Object.defineProperty(node, 'children', {
+      get() {
+        throw Error('unexpected traversal');
+      },
+    });
+    const handler = createGetNodesInfoHandler(fakeFigma({ '1:2': node }));
+    const result = await handler({ nodeIds: ['1:2', '1:3', '1:2'], boundsOnly: true });
+    const row = {
+      parentId: '1:1',
+      id: '1:2',
+      name: 'Node',
+      type: 'FRAME',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+      rotation: 15,
+      visible: false,
+    };
+    expect(result).toEqual({ nodes: [row, null, row] });
+    await expect(handler({ nodeIds: Array(51).fill('1:2'), boundsOnly: true })).rejects.toThrow(
+      /50/,
+    );
+  });
   it('throws when nodeIds is not a string[]', async () => {
     const handler = createGetNodesInfoHandler(fakeFigma({}));
     await expect(handler({ nodeIds: 'not-array' })).rejects.toThrow(/string\[]/);

@@ -45,8 +45,8 @@ const meta = computed(() => {
 </script>
 
 <template>
-  <div class="flex items-center gap-2.5">
-    <span class="relative flex size-2 shrink-0" :class="STATUS_TONE[status]">
+  <div role="status" aria-live="polite" class="flex items-center gap-2.5">
+    <span aria-hidden="true" class="relative flex size-2 shrink-0" :class="STATUS_TONE[status]">
       <span v-if="settling" class="absolute inset-0 animate-ping-ring rounded-full bg-current" />
       <span
         class="relative size-2 rounded-full bg-current"

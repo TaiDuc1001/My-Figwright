@@ -5,6 +5,7 @@ export const createPingHandler =
   () => ({
     apiVersion: figmaCtx.apiVersion,
     editorType: figmaCtx.editorType,
+    ...(figmaCtx.editorType === 'slides' ? { slidesReadVersion: 1 } : {}),
     currentPageId: figmaCtx.currentPage.id,
     currentPageName: figmaCtx.currentPage.name,
     fileKey: figmaCtx.fileKey ?? null,

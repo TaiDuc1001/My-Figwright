@@ -1,3 +1,4 @@
+import { DEFAULT_PORT } from '@figwright/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Follower } from '../../src/election/follower.js';
@@ -162,7 +163,7 @@ describe('ping tool', () => {
         serverVersion: '1.0.0',
       });
       expect(result.accessChecksLifted).toBe(true);
-      expect(result.accessChecksNotice).toContain('holding port 3055');
+      expect(result.accessChecksNotice).toContain(`holding port ${DEFAULT_PORT}`);
     });
 
     it('ignores a follower’s own setting, which enforces nothing', async () => {

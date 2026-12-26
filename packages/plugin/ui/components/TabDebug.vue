@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_PORT } from '@figwright/shared';
 import { computed } from 'vue';
 
 import { useSharedNow } from '../composables/useSharedNow.js';
@@ -38,6 +39,8 @@ const averageMs = computed(() => {
   <div class="divide-y divide-line px-1.5">
     <UiSection title="Connection">
       <dl class="space-y-1">
+        <UiMetaRow label="Build" mono>My Figwright</UiMetaRow>
+        <UiMetaRow label="Relay port" mono>:{{ state.port ?? DEFAULT_PORT }}</UiMetaRow>
         <UiMetaRow label="Session" mono>
           {{ shortId }}{{ state.sessionResumed ? ' (resumed)' : '' }}
         </UiMetaRow>
@@ -93,6 +96,12 @@ const averageMs = computed(() => {
       />
       <p class="mt-1.5 text-meta leading-relaxed text-dim">
         For bug reports · includes your design content.
+      </p>
+    </UiSection>
+
+    <UiSection title="Attribution">
+      <p class="text-meta leading-relaxed text-dim">
+        My Figwright · Based on Figwright · MIT License.
       </p>
     </UiSection>
   </div>

@@ -36,30 +36,49 @@ const dispatchedNames = serverNames.filter(n => !SERVER_ONLY_TOOLS.has(n));
 // Factories only close over figmaCtx; building the map never touches Figma, so a stub is fine here.
 const handlerKeys = Object.keys(createSandboxHandlers({} as never));
 
-/** A schema node is typed if it declares `type` or is a union (anyOf/oneOf) of typed members. */
-const isTyped = (schema: unknown): boolean => {
-  const s = schema as { type?: unknown; anyOf?: unknown[]; oneOf?: unknown[] };
+const isTyped = (schema: unknown, defs: Record<string, unknown> = {}): boolean => {
+  const s = schema as { type?: unknown; anyOf?: unknown[]; oneOf?: unknown[]; $ref?: unknown };
+  if (typeof s.$ref === 'string' && s.$ref.startsWith('#/$defs/')) {
+    const target = defs[s.$ref.slice('#/$defs/'.length)];
+    return target !== undefined && isTyped(target, defs);
+  }
   if (s.type !== undefined) return true;
   const union = s.anyOf ?? s.oneOf;
-  return Array.isArray(union) && union.length > 0 && union.every(isTyped);
+  return Array.isArray(union) && union.length > 0 && union.every(member => isTyped(member, defs));
 };
 
-/** Recursively assert every property object (any depth) is typed, descending through unions too. */
-const missingType = (schema: unknown, path: string, out: string[]): void => {
+const missingType = (
+  schema: unknown,
+  path: string,
+  out: string[],
+  defs?: Record<string, unknown>,
+): void => {
   const s = schema as {
     properties?: Record<string, unknown>;
     items?: unknown;
     anyOf?: unknown[];
     oneOf?: unknown[];
+    additionalProperties?: unknown;
+    $defs?: Record<string, unknown>;
+    $ref?: unknown;
   };
+  const resolvedDefs = defs ?? s.$defs ?? {};
+  if (typeof s.$ref === 'string' && s.$ref.startsWith('#/$defs/')) {
+    const target = resolvedDefs[s.$ref.slice('#/$defs/'.length)];
+    if (target !== undefined) missingType(target, path, out, resolvedDefs);
+    return;
+  }
   if (s.properties) {
     for (const [key, prop] of Object.entries(s.properties)) {
-      if (!isTyped(prop)) out.push(`${path}.${key}`);
-      missingType(prop, `${path}.${key}`, out);
+      if (!isTyped(prop, resolvedDefs)) out.push(`${path}.${key}`);
+      missingType(prop, `${path}.${key}`, out, resolvedDefs);
     }
   }
-  if (s.items) missingType(s.items, `${path}[]`, out);
-  for (const member of s.anyOf ?? s.oneOf ?? []) missingType(member, `${path}|`, out);
+  if (s.items) missingType(s.items, `${path}[]`, out, resolvedDefs);
+  if (s.additionalProperties && typeof s.additionalProperties === 'object') {
+    missingType(s.additionalProperties, `${path}[key]`, out, resolvedDefs);
+  }
+  for (const member of s.anyOf ?? s.oneOf ?? []) missingType(member, `${path}|`, out, resolvedDefs);
 };
 
 describe('tool registry', () => {
@@ -115,6 +134,48 @@ describe('tool registry', () => {
       missingType(toToolDefinition(spec).inputSchema, spec.name, offenders);
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+describe('Slides', () => {
+  it('exposes dedicated writes outside batch and marks deletion destructive', () => {
+    for (const name of ['slides_build', 'slides_edit', 'slides_view', 'slides_delete']) {
+      expect(WRITE_TOOL_NAMES.has(name)).toBe(true);
+      expect(NON_BATCHABLE[name]).toBeTruthy();
+    }
+    expect(ALL_TOOL_SPECS.find(s => s.name === 'slides_delete')?.destructive).toBe(true);
+  });
+
+  it('registers slides_audit as a non-destructive read tool', () => {
+    const spec = ALL_TOOL_SPECS.find(s => s.name === 'slides_audit');
+    expect(spec).toBeDefined();
+    expect(spec?.kind).toBe('read');
+    expect(spec?.destructive).not.toBe(true);
+    expect(WRITE_TOOL_NAMES.has('slides_audit')).toBe(false);
+  });
+
+  it('exposes compact, contentFields, contentIds, contentCursor, and exportOrder on slides_read', () => {
+    const spec = ALL_TOOL_SPECS.find(s => s.name === 'slides_read');
+    expect(spec).toBeDefined();
+    const def = toToolDefinition(spec!);
+    const props = (def.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    expect(props).toHaveProperty('compact');
+    expect(props).toHaveProperty('contentFields');
+    expect(props).toHaveProperty('contentIds');
+    expect(props).toHaveProperty('contentCursor');
+    expect(props).toHaveProperty('exportOrder');
+  });
+
+  it('exposes layouts, layout, and textOverrides on slides_build without duplicating layer schema', () => {
+    const spec = ALL_TOOL_SPECS.find(s => s.name === 'slides_build');
+    expect(spec).toBeDefined();
+    const def = toToolDefinition(spec!);
+    const schema = def.inputSchema as {
+      properties?: Record<string, unknown>;
+      $defs?: Record<string, unknown>;
+    };
+    expect(schema.properties).toHaveProperty('layouts');
+    expect(schema.$defs).toHaveProperty('SlideBuildLayer');
   });
 });
 

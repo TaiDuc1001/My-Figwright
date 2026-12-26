@@ -1,5 +1,3 @@
-// Must stay the first import: the crash guard has to be in place before any other module runs.
-import './process-guard-install.js';
 import {
   DEFAULT_PORT,
   type GetScreenshotResult,
@@ -8,11 +6,16 @@ import {
   type SearchNodesResult,
 } from '@figwright/shared';
 import { McpServer } from '@modelcontextprotocol/server';
+
+// Must stay the first import: the crash guard has to be in place before any other module runs.
+import './process-guard-install.js';
 import type { CallToolResult, ServerContext } from '@modelcontextprotocol/server';
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 
 import pkg from '../package.json' with { type: 'json' };
 import { BUILD_ID } from './build-id.js';
+import { DesignTools } from './design/core.js';
+import { History } from './design/history.js';
 import {
   dispatchTargeted,
   dispatchTool,
@@ -24,7 +27,7 @@ import { Follower } from './election/follower.js';
 import { attachLeaderEndpoints } from './election/leader-endpoints.js';
 import { writeLeaderLock } from './election/leader-lock.js';
 import { Node, NodeRole } from './election/node.js';
-import { SERVER_INSTRUCTIONS } from './instructions.js';
+import { SERVER_INSTRUCTIONS, SLIDES_INSTRUCTIONS } from './instructions.js';
 import { wireShutdown } from './lifecycle.js';
 import { normalizeBatchOpIds, normalizeIdArgs } from './node-id.js';
 import { PROMPTS } from './prompts/registry.js';
@@ -49,7 +52,7 @@ import {
 import { handleListFiles, LIST_FILES_TOOL_NAME } from './tools/list-files.js';
 import { captureNotices, withRoutingNotice, withSkewNotice } from './tools/notices.js';
 import { formatPingResult, handlePing, pingTool } from './tools/ping.js';
-import { ALL_TOOL_SPECS } from './tools/registry.js';
+import { ALL_TOOL_SPECS, EXPOSED_TOOL_SPECS } from './tools/registry.js';
 import { assertWithinLimit, fitNodeList } from './tools/result-budget.js';
 import { handleSaveImageFills, SAVE_IMAGE_FILLS_TOOL_NAME } from './tools/save-image-fills.js';
 import { handleSaveScreenshots, SAVE_SCREENSHOTS_TOOL_NAME } from './tools/save-screenshots.js';
@@ -57,11 +60,12 @@ import { handleScanComponents, SCAN_COMPONENTS_TOOL_NAME } from './tools/scan-co
 import { SCAN_NODES_BY_TYPES_TOOL_NAME } from './tools/scan-nodes-by-types.js';
 import { SCAN_TEXT_NODES_TOOL_NAME } from './tools/scan-text-nodes.js';
 import { SEARCH_NODES_TOOL_NAME } from './tools/search-nodes.js';
+import { resolveSlideAssets } from './tools/slides-build.js';
 import { handleTokenMap, TOKEN_MAP_TOOL_NAME } from './tools/token-map.js';
 import { handleUseFile, USE_FILE_TOOL_NAME } from './tools/use-file.js';
 import { checkBatchOps } from './tools/wire-schema.js';
 
-const SERVER_NAME = 'figwright';
+const SERVER_NAME = 'my-figwright';
 const SERVER_VERSION = pkg.version;
 
 const log = (msg: string): void => {
@@ -219,12 +223,53 @@ const SPECIAL_HANDLERS: Record<string, ToolHandler> = {
 // it; a 2026-07-28 client negotiates the modern revision instead — which a hand-wired transport
 // can't do. On stdio there is exactly one connection per process, so this runs once.
 const createMcpServer = (): McpServer => {
+  const editProfile = process.env.MY_FIGWRIGHT_PROFILE === 'edit';
+  const slidesOnly = process.env.MY_FIGWRIGHT_PROFILE === 'slides';
+  const supportingTools = new Set([
+    'ping',
+    'list_files',
+    'use_file',
+    'get_screenshot',
+    'save_screenshots',
+    'export_pdf',
+  ]);
+  const editTools = new Set([
+    'get_selection',
+    'get_design_context',
+    'batch',
+    'create_frame',
+    'create_text',
+    'create_instance',
+    'set_auto_layout',
+  ]);
   const mcp = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
-    { instructions: SERVER_INSTRUCTIONS },
+    {
+      instructions: editProfile
+        ? SLIDES_INSTRUCTIONS +
+          ' For Design, use design_page_summary then design_tree for structure or design_bounds for selected IDs. Use design_styles for colors and typography. For edits, call design_changes with summaryOnly:true then design_patch with its token. Use design_validate_batch before batch. Run design_audit and preview flagged nodes. Use the full profile for advanced authoring.'
+        : slidesOnly
+          ? SLIDES_INSTRUCTIONS
+          : SERVER_INSTRUCTIONS +
+            '\nFor Design start with design_page_summary, design_tree or design_bounds. Read colors and fonts together with design_styles. Use design_changes with summaryOnly:true then design_patch for small edits, design_audit for layout checks, design_validate_batch before complex edits. Pin use_file before writing across multiple files.',
+    },
   );
 
-  for (const spec of ALL_TOOL_SPECS) {
+  const handlers = new Map<string, ToolHandler>();
+  const design = slidesOnly
+    ? null
+    : new DesignTools(
+        ALL_TOOL_SPECS.map(s => ({ name: s.name, annotations: annotationsFor(s) })),
+        async (name, args) => {
+          const handler = handlers.get(name);
+          if (!handler) throw Error('Unknown internal tool ' + name);
+          return handler(args);
+        },
+        new History(),
+        async () => (await listSessions()).length,
+      );
+  for (const spec of EXPOSED_TOOL_SPECS) {
+    if (slidesOnly && !spec.name.startsWith('slides_') && !supportingTools.has(spec.name)) continue;
     const run: ToolHandler =
       SPECIAL_HANDLERS[spec.name] ??
       (async rawArgs => {
@@ -239,6 +284,7 @@ const createMcpServer = (): McpServer => {
         // Server-only arguments are resolved here, before dispatch, so the sandbox never sees them —
         // including inside a batch, whose ops go to the sandbox without passing their own tool.
         let args = rawArgs;
+        if (spec.name === 'slides_build') args = await resolveSlideAssets(rawArgs);
         if (IMAGE_PATH_TOOLS.has(spec.name)) args = await resolveImagePath(rawArgs, spec.name);
         if (spec.name === BATCH_TOOL_NAME) args = await resolveBatchImagePaths(rawArgs);
         // Inject a stable idempotency key for writes before the (possibly retrying) dispatch.
@@ -255,6 +301,21 @@ const createMcpServer = (): McpServer => {
           throw importImageError(err, (rawArgs as { path?: unknown }).path, spec.name);
         }
       });
+    handlers.set(spec.name, run);
+    if (
+      editProfile &&
+      !spec.name.startsWith('slides_') &&
+      !spec.name.startsWith('design_') &&
+      !supportingTools.has(spec.name) &&
+      !editTools.has(spec.name)
+    )
+      continue;
+    const invoke: ToolHandler =
+      design &&
+      !spec.name.startsWith('slides_') &&
+      (!supportingTools.has(spec.name) || spec.name === 'use_file')
+        ? args => design.execute(spec.name, args)
+        : run;
     // First, the conversation: a host that serves several conversations from this one process names
     // each on the call, and everything below runs as that conversation, so a use_file in one never
     // redirects another (routing/target.ts). A call that names none runs against the per-process
@@ -277,8 +338,8 @@ const createMcpServer = (): McpServer => {
           spec.name,
           await captureNotices(
             () =>
-              run(
-                spec.name === BATCH_TOOL_NAME
+              invoke(
+                spec.name === BATCH_TOOL_NAME || spec.name === 'design_validate_batch'
                   ? normalizeBatchOpIds(normalizeIdArgs(args))
                   : normalizeIdArgs(args),
               ),
@@ -301,7 +362,7 @@ const createMcpServer = (): McpServer => {
     );
   }
 
-  for (const prompt of PROMPTS) {
+  for (const prompt of slidesOnly || editProfile ? [] : PROMPTS) {
     mcp.registerPrompt(
       prompt.definition.name,
       {
@@ -370,7 +431,9 @@ const shutdown = async (): Promise<void> => {
   await stdio.close().catch(() => {});
   election.stop();
   await node.stop();
-  process.exit(0);
+  // On Windows a forced exit can close a pending libuv handle twice after a follower RPC.
+  if (process.platform === 'win32') process.exitCode = 0;
+  else process.exit(0);
 };
 // Exit on SIGINT/SIGTERM, on stdin EOF, and on the transport dying under us. stdin closes when the
 // client that spawned us goes away (including a crash that sends no signal); without this the

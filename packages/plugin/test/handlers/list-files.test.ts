@@ -6,6 +6,7 @@ import { createListFilesHandler } from '../../src/handlers/list-files.js';
 const fakeFigma = (over: { fileKey?: string }): typeof figma =>
   ({
     fileKey: over.fileKey,
+    editorType: 'figma',
     root: { name: 'Mockups.fig' },
     currentPage: { id: 'p-1', name: 'Cover' },
   }) as unknown as typeof figma;
@@ -17,7 +18,12 @@ describe('list_files handler', () => {
     )) as ListFilesResult;
     expect(result).toEqual({
       files: [
-        { fileKey: 'abc123', fileName: 'Mockups.fig', currentPage: { id: 'p-1', name: 'Cover' } },
+        {
+          editorType: 'figma',
+          fileKey: 'abc123',
+          fileName: 'Mockups.fig',
+          currentPage: { id: 'p-1', name: 'Cover' },
+        },
       ],
     });
   });

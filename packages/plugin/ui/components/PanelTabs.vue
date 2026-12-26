@@ -11,7 +11,7 @@ const activeIndex = computed(() => TABS.findIndex(([id]) => id === active.value)
 </script>
 
 <template>
-  <nav class="relative grid grid-cols-3 gap-1">
+  <nav aria-label="Plugin sections" class="relative grid grid-cols-3 gap-1">
     <!--
       The indicator's geometry is coupled to this nav's `grid-cols-3 gap-1` (gap = 0.25rem):
       width = (track − 2 gaps) / 3 columns; each step = one column + one gap. Keep these in sync if
@@ -27,7 +27,9 @@ const activeIndex = computed(() => TABS.findIndex(([id]) => id === active.value)
     <button
       v-for="[id, label] in TABS"
       :key="id"
-      class="relative rounded-md py-1 text-panel transition-colors duration-150"
+      type="button"
+      :aria-current="active === id ? 'page' : undefined"
+      class="relative rounded-md py-1 text-panel transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
       :class="active === id ? 'font-medium text-fg' : 'text-dim hover:text-fg'"
       @click="active = id"
     >

@@ -55,6 +55,16 @@ const CANARIES: Canary[] = [
     schema: z.string().min(1),
     json: { type: 'string', minLength: 1 },
   },
+  {
+    what: 'string with an upper length bound',
+    schema: z.string().max(10),
+    json: { type: 'string', maxLength: 10 },
+  },
+  {
+    what: 'string with a regex pattern',
+    schema: z.string().regex(/^[a-z]+$/),
+    json: { type: 'string', pattern: '^[a-z]+$' },
+  },
   { what: 'number', schema: z.number(), json: { type: 'number' } },
   {
     what: 'number with an inclusive floor',
@@ -165,7 +175,29 @@ const CANARIES: Canary[] = [
  * optionality becomes `required`, and that a closed object stays silent on `additionalProperties`
  * where a loose one opens it.
  */
+const CANARY_NAMED_ITEM = z.object({ k: z.string() }).meta({ id: 'JsonSchemaCanaryItem' });
+
 const ENVELOPES: Canary[] = [
+  {
+    what: 'object reusing a named subschema via $defs/$ref',
+    schema: z.object({ a: CANARY_NAMED_ITEM, b: CANARY_NAMED_ITEM }),
+    json: {
+      $schema: DIALECT,
+      type: 'object',
+      properties: {
+        a: { $ref: '#/$defs/JsonSchemaCanaryItem' },
+        b: { $ref: '#/$defs/JsonSchemaCanaryItem' },
+      },
+      required: ['a', 'b'],
+      $defs: {
+        JsonSchemaCanaryItem: {
+          type: 'object',
+          properties: { k: { type: 'string' } },
+          required: ['k'],
+        },
+      },
+    },
+  },
   {
     what: 'object with a required and an optional property',
     schema: z.object({ a: z.string(), b: z.number().optional() }),

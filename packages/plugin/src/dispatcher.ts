@@ -118,6 +118,15 @@ export const dispatchSandboxMessage = async (input: DispatchInput): Promise<Disp
   }
 
   try {
+    if (
+      input.editorType === 'slides' &&
+      isWriteHandler(handler) &&
+      !['slides_build', 'slides_edit', 'slides_delete', 'slides_view'].includes(method)
+    ) {
+      throw new Error(
+        'This tool is read-only in Slides. Use slides_build, slides_edit, slides_delete or slides_view.',
+      );
+    }
     const result = await handler(params);
     return { kind: 'reply', reply: createToolResult({ id, result }) };
   } catch (err) {

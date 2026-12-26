@@ -77,6 +77,8 @@ describe('normalizeIdArgs', () => {
         pageId: '0-1',
         newParentId: '9-10',
         fromNodeId: '11-12',
+        contentId: '13-14',
+        frameId: '15-16',
       }),
     ).toEqual({
       instanceId: '1:2',
@@ -85,6 +87,14 @@ describe('normalizeIdArgs', () => {
       pageId: '0:1',
       newParentId: '9:10',
       fromNodeId: '11:12',
+      contentId: '13:14',
+      frameId: '15:16',
+    });
+  });
+
+  it('normalizes contentIds arrays', () => {
+    expect(normalizeIdArgs({ contentIds: ['1-2', '3:4'] })).toEqual({
+      contentIds: ['1:2', '3:4'],
     });
   });
 
@@ -125,8 +135,9 @@ describe('normalizeIdArgs', () => {
       'sessionId', // relay plugin-session ids (id-…), a server-side handle, never on the canvas
       'categoryId', // annotation-category ids — shaped like a node id (127:0) but never on the canvas
       'measurementId', // Dev Mode measurement ids — shaped like a node id, but not a canvas node
+      'operationId',
     ]);
-    const covered = new Set<string>([...STRING_ID_FIELDS, 'nodeIds']);
+    const covered = new Set<string>([...STRING_ID_FIELDS, 'nodeIds', 'contentIds']);
     const offenders: string[] = [];
     for (const spec of ALL_TOOL_SPECS) {
       for (const key of Object.keys(spec.inputSchema.shape)) {

@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.repository == 'awdr74100/figwright'
     runs-on: ubuntu-latest
     permissions:
       contents: write # GitHub Release + plugin asset upload

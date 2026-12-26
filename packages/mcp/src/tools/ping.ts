@@ -1,3 +1,4 @@
+import { DEFAULT_PORT } from '@figwright/shared';
 import { z } from 'zod';
 
 import { dispatchTargeted } from '../dispatch.js';
@@ -124,7 +125,7 @@ export interface PingResult {
 }
 
 const ACCESS_CHECKS_LIFTED_NOTICE =
-  'FIGWRIGHT_ALLOW_ANY_ORIGIN=1 is set on the server holding port 3055, so its origin and ' +
+  `FIGWRIGHT_ALLOW_ANY_ORIGIN=1 is set on the server holding port ${DEFAULT_PORT}, so its origin and ` +
   'User-Agent checks are off and a web page can pose as the Figma plugin. If it was set because ' +
   'the plugin was being refused, remove it once the plugin connects without it.';
 

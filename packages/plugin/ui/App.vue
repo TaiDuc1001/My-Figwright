@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DEFAULT_PORT } from '@figwright/shared';
 import { computed, ref } from 'vue';
 
 import { isEmbeddedInPanel } from '../protocol/editor-context.js';
@@ -16,6 +17,8 @@ import type { Tab } from './lib/tabs.js';
 const appVersion = __APP_VERSION__;
 
 const { state, context, busy, sessionId, buildDiagnostics } = useRelaySession(appVersion);
+
+const relayPort = computed(() => state.value.port ?? DEFAULT_PORT);
 
 const tab = ref<Tab>('activity');
 
@@ -41,6 +44,7 @@ const embedded = computed(() => context.value !== null && isEmbeddedInPanel(cont
 
 <template>
   <main
+    aria-label="My Figwright"
     class="relative flex h-full scrollbar-thin scrollbar-thumb-line-strong scrollbar-track-transparent flex-col bg-surface text-panel text-fg"
   >
     <!-- Indeterminate sweep along the panel's top edge — the one ambient signal that the agent is
@@ -51,6 +55,16 @@ const embedded = computed(() => context.value !== null && isEmbeddedInPanel(cont
     </span>
 
     <header class="relative shrink-0 border-b border-line px-3 pt-2.5 pb-2">
+      <div class="mb-1.5 flex items-center justify-between gap-2">
+        <span class="truncate font-semibold tracking-tight text-fg">My Figwright</span>
+        <span
+          class="inline-flex shrink-0 items-center gap-1 rounded border border-line-strong bg-raised px-1.5 py-0.5 font-mono text-chip font-medium text-fg"
+          :title="`My Figwright relay on 127.0.0.1:${relayPort} (upstream Figwright uses 3055)`"
+        >
+          <span aria-hidden="true" class="size-1.5 rounded-full bg-brand" />
+          :{{ relayPort }}
+        </span>
+      </div>
       <div class="flex items-center gap-1.5">
         <PanelStatus
           class="min-w-0 flex-1"

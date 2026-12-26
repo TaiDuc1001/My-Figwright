@@ -2603,6 +2603,10 @@ const INVERSES: Readonly<Record<string, BatchInverse>> = {
  * either side without someone deciding which, and saying why when it is this one.
  */
 export const NON_BATCHABLE: Readonly<Record<string, string>> = {
+  slides_build: 'content uses its own undo group and revision',
+  slides_edit: 'slides_edit owns its revision and undo group',
+  slides_delete: 'a deleted slide cannot be brought back under its id',
+  slides_view: 'focus belongs to a specific Slides session',
   import_variable:
     'a library import has no faithful inverse; import the variable before the batch and use its returned variableId',
   import_style:

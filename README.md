@@ -1,381 +1,197 @@
-<div align="center">
+# My Figwright
 
-<br />
+My Figwright is an independent fork of [Figwright](https://github.com/awdr74100/figwright) (MIT) with Figma Slides support for MCP agents. It preserves the existing Design, FigJam, and Dev Mode tooling (**163 MCP tools** total) and adds Slides structure, content authoring, compact/batched reads, reusable slide layouts, read-only layout audits, bounded large builds, export ordering, and Design-frame conversion tools.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="./.github/assets/logo-full-dark.svg"><source media="(prefers-color-scheme: light)" srcset="./.github/assets/logo-full-light.svg"><img alt="Figwright" src="./.github/assets/logo-full-light.svg" width="499" height="150"></picture>
+> **Local preview fork**: Build and run this fork directly from your local checkout (`packages/mcp/dist/index.mjs` + `packages/plugin/manifest.json`). Do **not** install upstream `@figwright/mcp` for this fork—upstream `@figwright/mcp` uses port `3055` and does not include My Figwright's Slides tools.
 
-<br />
+## Design tools
 
-<p align="center">
-  A free, two-way Figma MCP server for coding agents.
-  <br />
-  Pairs with a Figma plugin, not a Dev Mode seat.
-</p>
+For everyday editing across both editors set `MY_FIGWRIGHT_PROFILE=edit`. It advertises Slides, Design helpers and a smaller authoring selection. Full remains the default. Profiles control tool discovery only. The edit profile keeps internal reads available and omits prompts. For a patch baseline use `design_changes({nodeId,summaryOnly:true})` to skip the node list. The new plugin reads geometry for `design_bounds` directly without expanding children. Older plugins can still return full trees to the server.
 
-[About](#about) · [Setup](#setup) · [Skills](#skills) · [Tools](#tools) · [Plugin](#plugin) · [FAQ](#faq) · [Contributing](#contributing)
+The full profile includes nine built-in tools for Design. The server uses the same Figma connection for Design and Slides. No separate proxy, npm installation of Figwright or second MCP server is required. The dedicated Slides profile retains its 13-tool catalog.
 
-[![npm](https://img.shields.io/npm/v/@figwright/mcp?logo=npm&color=cb3837)](https://www.npmjs.com/package/@figwright/mcp)
-[![CI](https://github.com/awdr74100/figwright/actions/workflows/ci.yml/badge.svg)](https://github.com/awdr74100/figwright/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+| Task                                                            | Tool                           |
+| --------------------------------------------------------------- | ------------------------------ |
+| Find top-level frames and sections                              | `design_page_summary`          |
+| Inspect a compact layer tree or selected bounds                 | `design_tree`, `design_bounds` |
+| Count solid colors and typography together or separately        | `design_styles`                |
+| Compare a subtree against a snapshot                            | `design_changes`               |
+| Preview or apply changes by layer ID                            | `design_patch`                 |
+| Check layout, contrast and connector geometry                   | `design_audit`                 |
+| Check operation arguments and resize constraints before writing | `design_validate_batch`        |
+| Inspect local counts, latency, byte totals and error categories | `design_stats`                 |
 
-<a href="https://trendshift.io/repositories/68274?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-68274" target="_blank" rel="noopener noreferrer"><img alt="Figwright on Trendshift" src="https://trendshift.io/api/badge/trendshift/repositories/68274/daily?language=TypeScript" width="250" height="55"></a>
+With multiple files open, bind a session using `use_file` before editing. Call `design_changes({nodeId})`, then `design_patch({nodeId,token,updates:[{nodeId:"1:3",x:80}]})` to preview. Set `apply:true` to send a single batch. The server rechecks the snapshot and skips unchanged fields. A snapshot expires after 15 minutes or eviction from the 16-entry process cache. After an attempted write, read fresh state before retrying. Concurrent edits can still occur during dispatch.
 
-</div>
+Audits are heuristic. Compact results reduce agent context but some tools still read a full subtree internally. Statistics use local SQLite at `%LOCALAPPDATA%\My Figwright\history.sqlite` on Windows. Set `MY_FIGWRIGHT_DB=:memory:` for process-only metrics. The database records counts and categories without document content.
 
-## About
+## Side-by-side ports and guides
 
-Figwright connects an **MCP server** to a **Figma plugin** over a local WebSocket relay, so an AI agent (Claude Code, Cursor, Codex, or any other MCP client) can work _with_ Figma instead of just looking at it.
+| Distribution                 | Relay port | Plugin name / manifest                           | Notes                                        |
+| ---------------------------- | ---------- | ------------------------------------------------ | -------------------------------------------- |
+| **My Figwright** (this fork) | `3155`     | `My Figwright` (`packages/plugin/manifest.json`) | Local build (`packages/mcp/dist/index.mjs`)  |
+| **Upstream Figwright**       | `3055`     | `Figwright` (upstream release)                   | See [README.upstream.md](README.upstream.md) |
 
-It works in both directions:
+- Preview installation and side-by-side setup: [docs/install-preview.md](docs/install-preview.md)
+- Reverting to upstream Figwright (`3055`): [docs/rollback.md](docs/rollback.md)
+- Slides export and selective preview limits: [docs/slides-export.md](docs/slides-export.md)
 
-**Read**: turn a Figma selection into framework-aware code, grounded on faithful, de-duplicated design context (layout, typography, variables, components).
+## Run locally
 
-<p align="center">
-  <img alt="Claude Code reading a selected Figma frame through Figwright, reusing the project's own Button component, color tokens and icons, then opening the page it built in a browser beside the design" src="./.github/assets/figma-to-code.webp" width="820">
-</p>
+Use the Node version in [.node-version](.node-version) and the pnpm version in [package.json](package.json). Run these commands at the repository root:
 
-**Write**: author and edit the canvas directly, from frames and text to auto-layout, styles, variables, components, whole screens.
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm typecheck
+pnpm test
+```
 
-<p align="center">
-  <img alt="Claude Code building a landing page on the Figma canvas through Figwright, one tool call at a time" src="./.github/assets/code-to-figma.webp" width="820">
-</p>
-
-Everything runs on your machine: the server, the relay, and the plugin. Your designs are never sent anywhere.
-
-## Why Figwright
-
-- **Not gated**: the official Dev Mode MCP is behind a paid Dev Mode seat. Figwright runs on the free tier.
-- **Bidirectional**: not read-only. **147 tools** span reading _and_ writing the canvas, so an agent can both implement designs and build them.
-- **Provider-first codegen**: Figwright detects your real stack (framework + styling system) and reuses your existing components, tokens, and icons, instead of emitting generic markup you have to rewrite.
-- **One agent per file**: several agents can work at once, each claiming its own open Figma file. Switching tabs no longer sends one agent's edits into another's design — see [working across files](#faq).
-- **Open & extensible**: the read/write workflows ship as installable [skills](#skills) you can adopt or fork.
-
-## Setup
-
-You need an **MCP client** (Claude Code, Cursor, …), **Node.js 20.19+ or 22.12+**, and **Figma**. The free Figma tier is enough, though the desktop app is needed to import the plugin. The server runs via `npx` as its own process, so its Node version is independent of the one your project builds with; Node 18/21 and 22.0–22.11 are not supported.
-
-### 1. Add the server to your MCP client
-
-For Claude Code, add this to your `.mcp.json` (other clients use the same shape):
+1. Register the locally built MCP server (`packages/mcp/dist/index.mjs`) in your MCP client config (for example `.mcp.json` when your client launches from the checkout root, or adjust the relative path from your client's working directory):
 
 ```json
 {
   "mcpServers": {
-    "figwright": {
-      "command": "npx",
-      "args": ["-y", "@figwright/mcp@latest"]
+    "my-figwright": {
+      "command": "node",
+      "args": ["packages/mcp/dist/index.mjs"]
     }
   }
 }
 ```
 
-`npx` fetches and runs the published server, so no global install is needed.
+2. In Figma Desktop, open **Plugins → Development → Import plugin from manifest…** and select `packages/plugin/manifest.json`.
+3. Open a scratch presentation (or Design/FigJam/Dev Mode file) and run **My Figwright**. The plugin UI displays **My Figwright** and **Slides Preview · :3155**, and automatically reconnects while the local server is offline.
 
-### 2. Install the Figma plugin
+## Optional Slides profile
 
-The plugin isn't on the Figma Community marketplace yet, so install it from the latest release:
+For presentation work, set `"env": { "MY_FIGWRIGHT_PROFILE": "slides" }` alongside `command` and `args` in the MCP entry. Restart the client and check `tools/list`. This profile advertises seven Slides tools plus file selection, ping, screenshots and PDF export. Leave the variable unset to expose the full Design, FigJam and Slides catalog. The profile controls tool discovery and is not an editor permission boundary.
 
-1. Download the plugin zip from the [**latest GitHub Release**](https://github.com/awdr74100/figwright/releases/latest) and unzip it.
-2. In the Figma **desktop app**: **Menu → Plugins → Development → Import plugin from manifest…** and pick the unzipped `manifest.json`.
+## Agent workflow
 
-### 3. Connect
+Use `list_files` and bind the target file with `use_file` by `sessionId` when multiple files are open.
 
-Open the Figwright plugin in Figma (**Plugins → Development → Figwright**). It connects to the local server automatically and shows **Connected**. Ask your agent to run `ping` to confirm the link.
+### `slides_read`
 
-### 4. (Optional) Install the skills
+Reads a Slides deck in page-tree order (`offset` default `0`, `limit` `1..100` default `40`, `sectionOffset` pages of 100 `[id, name]` pairs). Pass `transitions: true` only when needed.
 
-The [skills](#skills) make agents reach for Figwright at the right moment and follow the grounded workflows:
+- Pass `compact: true` to omit `sections` (`nextSectionOffset`) and item `name` fields while retaining `{ id, row, col, skipped? }`, `revision`, `total`, `nextOffset`, `warning` (`STALE_GRID` when stale), optional `transitions`, and `operation` lookup.
+- Pass `contentId` (a single slide ID) and optional `layerOffset` (pages of 60 layers) to inspect editable layer keys, types, parent IDs, rounded bounding boxes, and text content (`contentVersion: 2`), or pass `contentFields` (a subset of `["key", "text", "box", "parent"]`) to filter layer fields while retaining `id` and `type`.
+- **Batched content reads (`contentIds` + `contentCursor`)**: Pass `contentIds` to inspect editable layers across multiple slides in one call, and resume truncated multi-slide content pages with `contentCursor` using the returned cursor token:
 
-```bash
-npx skills add awdr74100/figwright/skills
+```json
+{
+  "compact": true,
+  "contentIds": ["1:10", "1:11"],
+  "contentFields": ["key", "text"],
+  "contentCursor": { "slideIndex": 0, "layerOffset": 0 }
+}
 ```
 
-### 5. Try it
+- Pass `exportOrder: true` to include `exportPlan` (`{ ids, skipped, total, nextOffset }`) in page-tree row-major presentation order with skipped slides excluded before pagination (using the requested `offset` and `limit`, default `40`, max `100`).
+- Pass `operationId` after a timeout or disconnect to read back the cached outcome (`verified`, `rejected`, `rolled-back`, `partial-residue`, `unknown`) or `{ operationId, status: "running" }`. Read caching is scoped to session, page, live revision, IDs, fields, and offsets, and never skips live revision validation or caches write validation.
 
-With a frame selected in Figma, prompt your agent:
+### `slides_edit`, `slides_view`, and `slides_delete`
 
-> _Code this Figma selection as a React component._
+Send up to 64 operations per `slides_edit` using zero-based coordinates (`addRow`, `renameRow`, `create`, `duplicate`, `move`, `reorder`, `skip`, `transition`). `move` uses the final index, `reorder` must list every slide once across existing rows, and `preview: true` validates without writing.
 
-or, the other direction:
-
-> _Build a pricing section in Figma from this spec._
-
-### Updating
-
-Each release ships the server and the plugin together, so update both. The skills are optional and update the same way you installed them.
-
-**1. Restart the server.** With the `@latest` config above there is nothing to install, because every launch fetches the newest release. A session that is already open keeps the server it started with, so new tools don't appear until you restart it: in Claude Code, run `/mcp`, pick **figwright** and choose **Reconnect** (or restart Claude Code); in other clients, restart the client. Do this in each client you use Figwright from.
-
-If you installed the package instead of using `@latest` (see the [FAQ](#faq)), update it before restarting: `npm i -D @figwright/mcp@latest`, or `npm i -g @figwright/mcp@latest` for a global install.
-
-**2. Replace the plugin.** Download the zip from the [latest release](https://github.com/awdr74100/figwright/releases/latest), unzip it, and copy its `manifest.json` and `dist` into the folder you imported the plugin from, replacing the old ones. Figma runs a development plugin straight from that folder, so you don't import it again. Close the plugin and run it again.
-
-**3. Update the skills.** Run `npx skills update`. Agent sessions you start after that use the new version.
-
-To confirm, open the plugin's **Debug** tab: it lists the server and plugin versions side by side. If the plugin is still too old for the server, the panel header says so, and so does every tool result (see [the FAQ](#faq)).
-
-## Skills
-
-Agent skills orchestrate Figwright's tools. They are model-invoked: your agent loads one automatically when the task matches its description.
-
-| Skill                                              | What it does                                                                                        |
-| :------------------------------------------------- | :-------------------------------------------------------------------------------------------------- |
-| [`figma‑codegen`](./skills/figma-codegen/SKILL.md) | Turn a Figma selection into framework-aware code, grounded on your stack and existing components.   |
-| [`figma‑build`](./skills/figma-build/SKILL.md)     | Build a Figma design from code or a description, reusing the file's existing components and styles. |
-
-Install across any supported agent with the [`skills`](https://www.skills.sh) CLI:
-
-```bash
-npx skills add awdr74100/figwright/skills      # both
-npx skills add https://github.com/awdr74100/figwright/tree/main/skills/figma-codegen  # one
+```json
+{
+  "revision": "<from slides_read>",
+  "operationId": "intro-01",
+  "ops": [
+    { "op": "addRow", "name": "Introduction" },
+    { "op": "create", "key": "opening" },
+    { "op": "duplicate", "id": "$opening", "key": "alternate" },
+    { "op": "skip", "id": "$alternate", "value": true }
+  ]
+}
 ```
 
-> [!NOTE]
-> Skills need the `@figwright/mcp` server connected. On their own they have no tools to drive.
+- `slides_view` switches between `grid` and `single-slide` (with optional `id` to focus).
+- `slides_delete` previews explicit `ids` by default; pass a fresh `operationId` and `apply: true` to delete. Deleted IDs cannot be rolled back by the handler.
+- Each `slides_edit`, `slides_view`, `slides_delete`, or `slides_build` call commits as one independent Figma undo step (`commitUndo()`).
 
-## Tools
+### `slides_build`
 
-Figwright exposes **147 MCP tools** in three groups:
+Builds or updates up to 32 slides in a single default batch (`SlideBuildSchema`), or up to 100 specs in opt-in `chunked: true` mode. Omit `id` to append new slides, pass `templateId` to clone an existing slide, reference a reusable entry in `layouts`, or pass `id` to update a slide in place.
 
-- **Read**: selection, document and node inspection, styles, variables, components, fonts, prototype reactions and flows, motion (animation) state, screenshots, original image-fill assets, PDF export, and video export of animated frames (MP4 / GIF / WebM); plus `list_files` / `use_file` for working across more than one open Figma file at once.
-- **Write**: create and edit frames, text, shapes (lines, polygons, stars, boolean operations, flattening), FigJam connectors, auto-layout, alignment and distribution, effects, images (as a new layer or into an existing layer's fill), styles (including their documentation links), variables (including their descriptions, scopes and publishing, importing a team library's variables and styles, and switching a frame to a mode such as Dark), components (including authoring their boolean/text/instance-swap properties and their documentation: description and documentation link), Dev Mode annotations, their categories and measurements, pages, prototype reactions and flows, Motion animations (keyframes, animation-style presets, timelines), 3D transforms (turning a layer in depth, and the perspective a frame gives its children), and Figma Draw (vector paths drawn and edited point by point from any SVG path data, outlined strokes, repeat groups, text on a path, brush / dynamic / variable-width strokes, pattern fills); plus a `batch` tool to apply many edits at once.
-- **Grounding**: `get_design_context` for faithful, de-duplicated design context, and `component_map` / `token_map` / `icon_map`, which join Figma data to your codebase so codegen reuses what you already have; plus `design_diff`, which reports what changed in a design against a saved baseline so you update only the affected code.
+- **Reusable `layouts`, `layout`, and `textOverrides`**: Define shared slide templates once under top-level `layouts` and reference them per slide via `layout` with keyed `textOverrides` to avoid repeating identical layer trees across slides:
 
-> [!TIP]
-> Your MCP client lists every tool at connect time, which is always the authoritative, up-to-date catalog.
-
-## Plugin
-
-The Figma-side plugin isn't a black box. It shows every call as it happens, lets you inspect the exact payload sent to the model, and surfaces its own connection health.
-
-<p align="center">
-  <img alt="The Figwright panel: an activity log of tool calls, an expanded call showing the exact payload sent to the model, and a debug tab with connection and call statistics" src="./.github/assets/plugin-panel.png" width="820">
-</p>
-
-<p align="center">
-  <sub><b>Activity</b>: every call, with timing and a jump to the nodes it touched · <b>Payload</b>: exactly what the model received · <b>Debug</b>: health, versions, and a one-click diagnostic bundle</sub>
-</p>
-
-And it follows your Figma theme, light or dark.
-
-<p align="center">
-  <img alt="The same panel side by side in Figma's light and dark themes" src="./.github/assets/plugin-theme.png" width="616">
-</p>
-
-The window is yours to arrange. Drag the bottom-right corner to resize it. A taller panel keeps more of the log in view, and the size is remembered next time you open it. Or put it away: **Run in background**, in the panel header right under Figma's own ✕, hides the panel while the connection stays live, so a long-running agent keeps working. Run the plugin again to bring it back. The ✕ above it closes the plugin instead, connection and all.
-
-<p align="center">
-  <img alt="The same panel at two sizes: a narrow one showing three calls with its resize corner highlighted, and a wider one showing five, with the run-in-background button highlighted in the header" src="./.github/assets/plugin-window.png" width="602">
-</p>
-
-<p align="center">
-  <sub><b>Resize</b>: drag the corner, the size sticks · <b>Background</b>: the panel hides, the relay stays connected</sub>
-</p>
-
-## How it works
-
-Your MCP client launches the `@figwright/mcp` server and talks to it over stdio. The server relays each tool call over a local WebSocket to the Figwright plugin, which carries it out through Figma's Plugin API. Every agent runs its own server process; the processes elect a leader that holds the plugin connections, and the rest forward to it. The plugin runs in every file you open it in, so several agents can each work in their own file at once, and the whole path is built to ride out dropped sockets, leader handovers and long reads:
-
-```text
-┌─────────────────────────────────────────────────────────────────────┐
-│ MCP CLIENTS  ·  each agent's client launches its own server         │
-│ Claude Code · Cursor · Claude · any MCP-capable client              │
-└─────────────────────────────────────────────────────────────────────┘
-                                   │  MCP protocol over stdio
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│ @figwright/mcp  ·  the server processes elect one leader            │
-│                                                                     │
-│ LEADER   (holds every plugin connection)                            │
-│    • WebSocket relay on 127.0.0.1:3055, Host- and Origin-checked    │
-│    • routes each agent to the file it claimed with use_file,        │
-│      otherwise to the file the user was last active in              │
-│    • session resume: a dropped plugin has 30 s to reconnect, and    │
-│      calls bound for it wait instead of failing                     │
-│    • "busy ≠ dead" heartbeat: a busy plugin isn't taken for dead    │
-│    • endpoints:  /ws (plugins) · /ping (health) · /rpc (followers)  │
-│                  /abdicate (hand over to a newer build)             │
-│                                                                     │
-│ FOLLOWERS                                                           │
-│    • forward tool calls to the leader over HTTP /rpc                │
-│    • retry a call caught in a leader handover                       │
-│    • take over automatically if the leader exits, and ask an older  │
-│      leader to step down once it goes idle                          │
-└─────────────────────────────────────────────────────────────────────┘
-                                   │  local WebSocket · msgpack (binary)
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────┐
-│ FIGMA  (desktop or browser)  ·  one plugin per file it's open in    │
-│                                                                     │
-│ ┌─────────────────────────────────────────────────────────────────┐ │
-│ │ Figwright plugin                                                │ │
-│ │   • UI (Vue 3 iframe): WebSocket client, heartbeat, reconnect   │ │
-│ │   • sandbox: executes Figma Plugin API calls                    │ │
-│ │       – replays a retried write instead of applying it twice    │ │
-│ │       – long reads yield every ~40 ms to keep Figma responsive  │ │
-│ └─────────────────────────────────────────────────────────────────┘ │
-│                                                                     │
-│              │ Figma Plugin API                                     │
-│              ▼                                                      │
-│            Canvas                                                   │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-By design Figwright is **provider-first**: rather than a fixed compiler pipeline, the tools surface honest design context and let the model generate code that matches _your_ codebase. The [`figma-codegen`](#skills) skill encodes this approach.
-
-## Security
-
-Figwright runs entirely on your machine: your client launches the server over stdio, the server relays to the plugin over a WebSocket on `127.0.0.1:3055`, and nothing is sent anywhere else. The plugin uses only Figma's public Plugin API, so it reaches the file you have open and nothing beyond it.
-
-Loopback is not on its own a boundary, since a web page you visit can still reach a local port, so the relay gates every request on two headers a page cannot forge: **`Host`**, which must name loopback (this is what stops DNS rebinding), and **`Origin`**, which admits the plugin's sandboxed handshake and refuses browsers everywhere else. The leader's HTTP endpoints additionally require a media type that cannot be sent without a CORS preflight. See [MCP Security Best Practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) for the wider picture, and [SECURITY.md](./SECURITY.md) for Figwright's threat model, what is in and out of scope, and how to report a vulnerability privately.
-
-**Figwright is not a substitute for reviewing what your agent does.** Its write tools change your Figma file and its export tools write files to paths the agent chooses; an agent acting on a malicious design or a prompt-injected instruction can misuse both. Your MCP client's tool-approval controls are the boundary that matters.
-
-## FAQ
-
-<details>
-<summary><strong>The server won't start: <code>command not found</code>, or it fails / disconnects with <code>-32000</code> ("Connection closed").</strong></summary>
-
-Both come down to how your MCP client launches the server: it spawns the `command` directly, **not** through your interactive shell, so it inherits none of what your shell sets up. That bites hardest when Node is managed by a version manager (**fnm, nvm, asdf, volta, mise**), since those configure `PATH` and npm from shell hooks that only run in a real terminal. It is not specific to Figwright; it affects any `npx`-launched MCP server. There are two symptoms, with two different fixes.
-
-**`command not found`: the client can't find `npx` / `node` on its `PATH`.**
-
-- **Use an absolute path.** In a normal terminal run `which npx` (or `which node`) and use that full path as `command`:
-
-  ```json
-  {
-    "mcpServers": {
-      "figwright": {
-        "command": "/Users/you/.local/share/fnm/node-versions/v26.x.x/installation/bin/npx",
-        "args": ["-y", "@figwright/mcp@latest"]
-      }
+```json
+{
+  "revision": "<from slides_read>",
+  "operationId": "deck-01",
+  "theme": { "background": "#101E32", "ink": "#F3F6FE", "accent": "#21615C" },
+  "assets": [{ "key": "logo", "type": "local", "path": "assets/mark.svg" }],
+  "layouts": {
+    "title-card": {
+      "layers": [
+        { "type": "media", "key": "logo", "asset": "logo", "x": 110, "y": 100, "w": 72, "h": 72 },
+        { "type": "text", "key": "title", "x": 110, "y": 222, "size": 64, "text": "Title" },
+        { "type": "text", "key": "subtitle", "x": 110, "y": 310, "size": 28, "text": "Subtitle" }
+      ]
     }
-  }
-  ```
-
-- **Or pass `PATH` through `env`.** If your client supports a per-server `env`, add your version manager's `bin` directory to `env.PATH`.
-
-**`-32000` / "Connection closed" / it just never connects: `npx` runs, but the server exits before the handshake.**
-
-`npx … @latest` re-resolves the package from the registry on **every** launch. In a directly-spawned environment that step can fail or stall (empty or different npm config, a corporate proxy or private registry that is not configured there, or no network), so the process dies before MCP connects and the client reports the connection as closed. (A missing `node` for the binary's shebang lands here too.)
-
-The fix is to install the package so launch needs no registry fetch:
-
-- **As a project dependency, the quickest unblock.** Install it, then **drop `@latest`** from your config. The `@latest` tag is what forces the registry round-trip; without it, `npx` uses the copy already in `node_modules` (a project-scoped config like Claude Code's `.mcp.json` runs from your project root):
-
-  ```bash
-  pnpm add -D @figwright/mcp   # or: npm i -D @figwright/mcp
-  ```
-
-  ```json
-  {
-    "mcpServers": {
-      "figwright": {
-        "command": "npx",
-        "args": ["-y", "@figwright/mcp"]
+  },
+  "slides": [
+    {
+      "key": "base",
+      "layout": "title-card",
+      "textOverrides": {
+        "title": "Quarterly review",
+        "subtitle": "Q4 2026"
       }
+    },
+    {
+      "key": "copy",
+      "templateId": "<slide id>",
+      "slots": [{ "key": "title", "text": "Appendix" }]
     }
-  }
-  ```
-
-- **Or globally, pinned to the binary.** Install once, then point `command` straight at it, with no `npx` and no per-launch resolution. Use the absolute path from `which figwright-mcp`:
-
-  ```bash
-  npm i -g @figwright/mcp
-  which figwright-mcp
-  ```
-
-  ```json
-  {
-    "mcpServers": {
-      "figwright": {
-        "command": "/absolute/path/to/figwright-mcp"
-      }
-    }
-  }
-  ```
-
-</details>
-
-<details>
-<summary><strong>The plugin stays on "Waiting" and never connects.</strong></summary>
-
-The server is launched by your MCP client, so it only runs while that client is open. Check that:
-
-- your MCP client is running and has Figwright configured (try a `ping`);
-- the plugin is open in the **same** Figma app on the same machine (the relay is local-only, `127.0.0.1`);
-- nothing is blocking local loopback connections (some firewall / security tools do).
-
-</details>
-
-<details>
-<summary><strong>How do I know the server and plugin are in sync?</strong></summary>
-
-The plugin's **Debug** tab lists both versions side by side, so a mismatch is visible in one place.
-
-Mostly you don't need to look. The two halves update through different channels — the server re-resolves itself on every launch via `npx @latest`, while the plugin is a zip you imported by hand and then stop thinking about — so drifting apart is the normal state here rather than an edge case. It is also a silent one: a handler that predates an argument ignores it without erroring, so a write can report success having done only part of what was asked. When your plugin is old enough for that, the panel says so and tells you how to update ([Updating](#updating) has the steps), and every tool result tells your agent the result is unverified.
-
-It stays quiet on a difference that cannot bite — a plugin a version behind a server that changed no arguments is fine — so when the warning does appear it is worth acting on.
-
-</details>
-
-<details>
-<summary><strong>Do I need a paid Figma plan or Dev Mode?</strong></summary>
-
-No. Figwright talks to Figma through a plugin, so the free tier is enough. No Dev Mode seat or paid tier required.
-
-</details>
-
-<details>
-<summary><strong>Does it work in Dev Mode and FigJam?</strong></summary>
-
-It runs in both, with less available than in Figma Design, because those editors give plugins less rather than because Figwright holds anything back.
-
-- **Figma Design**: everything.
-- **Dev Mode** (Inspect panel): reads and exports only. Figma makes plugins read-only there, so screenshots, PDF export and every inspection tool work, while every write fails: nodes, pages, variables and styles alike. That suits the codegen direction; use Design mode to build. (The panel's own window controls — resize and **Run in background** — aren't there either: Figma owns that frame.)
-- **FigJam**: frames, sections, shapes and text work, connectors join them, and the words on stickies, shapes with text, table cells and connectors are read and rewritten (`set_text`); components, variables, styles and Motion don't exist in that editor, so the tools for them don't apply.
-
-`get_metadata` reports the editor (`editorType` / `mode`), and any tool that fails because of the editor says so in its error, so an agent can re-plan rather than retry.
-
-</details>
-
-<details>
-<summary><strong>Can more than one agent use the same plugin at once?</strong></summary>
-
-Yes. Several MCP servers can share a single plugin via leader/follower **election**: one leads, the others follow, with a graceful handoff if the leader goes away.
-
-</details>
-
-<details>
-<summary><strong>Can two agents work on two different Figma files at the same time?</strong></summary>
-
-Yes, once each agent claims its file.
-
-By default calls follow whichever file you last touched, so switching tabs switches what the agent sees — the right behaviour for one agent, and the wrong one for two, since the agent whose file isn't in front would silently get the other file's nodes. Whenever more than one file is open and an agent hasn't claimed one, every result it gets says so, so it can claim one before building anything on the wrong file.
-
-`list_files` shows every file that currently has the plugin open, and `use_file` claims one for that agent:
-
-```text
-> use the marketing site file
-  → use_file({ fileName: "Marketing Site" })
+  ]
+}
 ```
 
-The claim belongs to that agent's own server process, so it never affects the other agent, it survives closing and reopening the plugin panel, and calls keep reaching the file even while its tab sits in the background. That process is also the unit: one per MCP client, so the agents have to be separate clients — two editors, or two terminals. Everything inside one of them, subagents included, shares a server and therefore shares a claim. The exception is a client that runs several conversations through one server and names each on every call — Antigravity does — where each conversation, subagents included, keeps its own claim. If two open files share a name (`x` and a second `x`), `use_file` refuses the name and asks for the `sessionId` that `list_files` prints, rather than guessing. Release it with `use_file({ release: true })` to go back to following the foreground file.
+- **Small independent single-send batches vs. full-plan `chunked: true`**: When creating or updating independent slides that do not share cross-batch `id` or `templateId` dependencies, prefer small non-chunked `slides_build` batches (for example, ~25 slides per call, each sending only its own slice once with the latest `revision` and a fresh `operationId`). Sending each slide once avoids repeatedly transmitting the full 1..100 `slides[]` plan on every chunk, reducing input payload bytes while keeping each write bounded. Note that each single-send batch validates only its own slides against the current `revision`.
+- **When full preflight is needed (`chunked: true`)**: Use `chunked: true` (up to 100 specs) when the entire plan must be preflighted together before any mutation occurs—for example, to reject cross-chunk duplicate `id`/`key` targets, `templateId` vs. `id` edit conflicts, shared font/asset issues, or later-chunk errors before chunk 1 writes. Each call runs one verified prefix bounded by `maxChunkSlides` (default `16`, max `32`), `maxChunkNodes` (default `150`, max `500`), and `maxChunkBytes` (default `512000`, max `2000000`), enforcing node and byte limits on every slide including the first spec and returning `{ status, slides, nextOffset, progress, metrics, adaptiveHint }` with measured `elapsedMs`, `serializedBytes`, and `estimatedNodes`. Default non-chunked calls retain the 32-slide cap and original P2 result shape.
+- **Correct use of `offset` and `revision`**: Only pass `offset`, `maxChunkSlides`, `maxChunkNodes`, or `maxChunkBytes` when `chunked: true` (passing them when `chunked` is `false` or omitted is rejected by both the MCP server and plugin). Start a chunked sequence at `offset: 0` (or omit `offset`) using the `revision` from `slides_read`. For each subsequent call, pass `offset: nextOffset` (never invent an arbitrary `offset`), the fresh `revision` returned by the previous chunk, and a fresh `operationId` (reusing an `operationId` with a different `offset` fails with `OPERATION_ID_CONFLICT`; reusing an older `revision` fails with `STALE_REVISION`). Never implicitly retry a failed or timed-out chunk with a new `operationId`.
+- **Per-call undo**: Every mutating `slides_build` call (each independent single-send batch and each chunk in `chunked: true` mode) closes as its own Figma undo step (`commitUndo()`). Undoing in Figma (`Cmd+Z` / `Ctrl+Z`) reverts one call or chunk at a time, not an entire multi-call sequence at once; if a later chunk rolls back cleanly (`status: "rolled-back"`), earlier verified chunks stay committed as separate undo steps.
+- **Slots and concurrent edits**: `slots` is an array of `{ key, text, expected? }`. Updating an existing slide (`id`) requires `expected` old text on every slot. After async font and media loading, `slides_build` revalidates target identity, ancestor locks, reparenting, missing fonts, mixed styles, text values, and style signatures before mutating (`status: "rejected"` on conflict). Template clones map slots to the cloned text nodes and preserve user overrides.
+- **Supported layers**: `text` (plain text, `ALIGN`, `ORDERED`/`UNORDERED` lists, and up to 100 `runs`), `rect`, `ellipse`, `frame` (optional `HORIZONTAL`/`VERTICAL` auto layout, `gap`, `padding`, `radius`, `stroke`, `weight`), `vector` (`path`, `stroke`, `weight`), `media` (`asset`, `FIT`/`FILL`), and `table`. Preflight caps non-chunked batches at 500 total layers/slots, 64 unique fonts, and 4.2 MB serialized payload.
+- **Editable table limitations**: Figma Slides does not expose a native `createTable` plugin API. `table` layers are constructed as an outer `FRAME` containing cell `FRAME`s and `TEXT` labels (keyed `<tableKey>_<row>_<col>`), each cell counting as two layers toward the 500-layer cap.
+- **Local asset reuse**: `assets` accepts `local` file paths (PNG/JPEG/GIF/SVG/MP4), `svg`, `image`, or `video` (max 32 assets; local files capped at 3 MB total). The MCP server resolves each `local` path once per batch before dispatch so SVG or binary bytes are not repeated per slide or echoed back through the conversation; slides reference them by asset `key`.
+- **Unknown outcomes**: Write tools (`slides_build`, `slides_edit`, `slides_delete`, `slides_view`) return `preview`, `verified`, `rejected`, `rolled-back`, `partial-residue`, or `unknown` (when an unexpected error escapes or the transport times out/disconnects; the MCP server sets `maxAttempts = 1` for Slides writes so lost writes are never auto-retried). On `unknown` or a timeout/disconnect: (1) call `slides_read({ operationId })` to retrieve the plugin's recorded status (`verified`, `rejected`, `rolled-back`, `partial-residue`, `unknown`, or `running`), (2) wait if `running`, and (3) re-read the deck for the live `revision` before retrying or resuming from `nextOffset`. Never recreate slides blindly on an unknown outcome. Revisions track structural state, transitions, and inspected slide content, not every uninspected deep property edit.
 
-</details>
+### `slides_audit`
 
-## Contributing
+Read-only structural and layout audit over Figma Slides (`ids` 1..100, `offset` default `0`, `limit` `1..50` default `10`, `includeSkipped` default `false`, `checks` subset of `["empty", "overflow", "contrast", "overlap"]`).
 
-Contributions are welcome. See **[CONTRIBUTING.md](./CONTRIBUTING.md)** for how to get set up and open a pull request, and **[AGENTS.md](./AGENTS.md)** for the architecture, repo layout, tech stack, and conventions.
+- Returns `{ total, scanned, nextOffset, issues, truncated, reviewIds, unsupported, unsupportedCount }` with up to 20 actionable issues (`slideId`, `nodeIds`, `check`, `severity`, `status`, `detail`, `value?`).
+- Distinguishes definite/potential issues (`status: "issue" | "potential"`) from unsupported measurements (`unsupported` for rotated nodes, gradient/image/mixed/transparent backgrounds, etc.) and avoids false positives on hidden/zero-opacity subtrees, groups, and background layers.
+- Never mutates the document or exports image bytes. Request low-scale `get_screenshot` thumbnails on selected `reviewIds`, then zoom individual problem slides. See [docs/slides-export.md](docs/slides-export.md) for presentation export order and selective preview guidance.
 
-## Support
+### `slides_source`
 
-Figwright is free and MIT licensed. If it saves you time, you can support its development on [Ko-fi](https://ko-fi.com/awdr74100).
+Converts a top-level Design `FRAME` (`frameId`, `editorType === "figma"`) into editable `slides_build` layer data (`{ slide, unsupported, omitted, approximated, geometry, sourceSize }`).
 
-## What's in the name
+- Transfers `FRAME` (including `HORIZONTAL`/`VERTICAL` auto layout), `GROUP` (mapped to `frame`), `TEXT` (preserving supported `runs` and uniform lists), `RECTANGLE`, `ELLIPSE`, and single-path `VECTOR` layers, enforcing a 200-layer and 100 KB serialized slide limit.
+- Never rasterizes or flattens interactive or unsupported objects (`INSTANCE`, `WIDGET`, `EMBED`, `TABLE`, etc.). Unsupported nodes, omitted properties, and approximated properties are returned explicitly.
 
-`figwright` follows the **_-wright_** tradition, an old English word for a maker or craftsman: a **playwright** writes plays, a **shipwright** builds ships, a **wheelwright**, wheels. The name is a nod to [**Playwright**](https://playwright.dev), which automates the browser. Where Playwright drives the browser, **Figwright** drives Figma, a maker of designs that both reads the canvas and crafts work back onto it.
+## Preview validation
 
-## License
+On a Figma Desktop test deck, the preview created five slides from one layout with Vietnamese text overrides, replayed the write without duplicates, read all five in reverse order, exported a thumbnail and restored the original slide IDs and focus. See [validation results](docs/preview-validation.md) and the [Slides coverage matrix](docs/slides-coverage.md).
 
-[MIT](./LICENSE) © Roya
+The following areas are **not yet verified end-to-end against a live Figma Desktop runtime**:
+
+- **Multi-page reads**: Automated tests cover contentCursor continuation. The live five-slide read fit on one page.
+- **Native video (`createVideoAsync` / MP4 `video` assets)**: Depends on Figma plan/runtime support and remains unverified live.
+- **Live `slides_source` Design-to-Slides round-trip**: Tested on mock Figma API objects only; live Design-to-Slides conversion has not yet been executed.
+- **Live multi-file identical-name round-trip**: `list_files` / `use_file` switching across multiple identically named open Figma files has not yet been verified live in Figma Desktop.
+- **Live plugin UI across Design, FigJam, Dev Mode, and Slides**: UI branding, layout, and accessibility attributes are checked via Vite builds and Vitest happy-dom component tests rather than a live Figma Desktop window.
+
+## Development
+
+See [packages/shared/src/slides.ts](packages/shared/src/slides.ts) and [packages/shared/src/slide-content.ts](packages/shared/src/slide-content.ts) for the input schemas, and [packages/plugin/src/handlers/slides.ts](packages/plugin/src/handlers/slides.ts), [packages/plugin/src/handlers/slides-build.ts](packages/plugin/src/handlers/slides-build.ts), [packages/plugin/src/handlers/slides-audit.ts](packages/plugin/src/handlers/slides-audit.ts), [packages/plugin/src/handlers/slide-export-order.ts](packages/plugin/src/handlers/slide-export-order.ts), and [packages/plugin/src/handlers/slides-source.ts](packages/plugin/src/handlers/slides-source.ts) for the handlers.
+
+Run repository checks (`pnpm typecheck && pnpm lint && pnpm format:check && pnpm knip && pnpm build && pnpm test`) or focused Vitest suites under `packages/plugin/test/components/` and `packages/plugin/test/handlers/`.
+
+Based on upstream Figwright commit `390ad88`. Upstream [MIT license](LICENSE) and [upstream documentation](README.upstream.md) are preserved. The upstream release workflow is disabled for this fork; this preview is intended for local builds.

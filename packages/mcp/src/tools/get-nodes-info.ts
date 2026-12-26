@@ -10,4 +10,5 @@ export const getNodesInfoTool: ToolSpec = {
     'Return multiple Figma nodes by id. Output preserves input order; missing ids slot null.',
   inputSchema: z.object({ nodeIds: z.array(z.string()).describe('Figma node ids to fetch') }),
   kind: 'read',
+  injectedArgs: ['boundsOnly'],
 };

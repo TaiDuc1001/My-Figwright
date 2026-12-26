@@ -27,6 +27,23 @@ const makeNode = (overrides: Partial<Node>): Node =>
 const makeFollower = (overrides: Partial<Follower>): Follower => overrides as unknown as Follower;
 
 describe('dispatchTool', () => {
+  it('never resends a Slides write after a lost reply', async () => {
+    const node = makeNode({ isLeader: () => false });
+    let calls = 0;
+    const follower = makeFollower({
+      sendRpc: async () => {
+        calls++;
+        throw new Error('connection lost');
+      },
+    });
+    for (const name of ['slides_build', 'slides_edit', 'slides_delete', 'slides_view']) {
+      await expect(dispatchTool({ node, follower }, name, {}, { retryDelayMs: 1 })).rejects.toThrow(
+        'connection lost',
+      );
+    }
+    expect(calls).toBe(4);
+  });
+
   it('routes to Relay.sendRequest when local node is leader', async () => {
     const calls: Array<{ name: string; args: unknown }> = [];
     const node = makeNode({

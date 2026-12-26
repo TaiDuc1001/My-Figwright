@@ -13,6 +13,8 @@ import {
  * current file (kept as an array for parity with multi-file backends).
  */
 export const FileInfoSchema = z.object({
+  editorType: z.string().optional(),
+  slidesReadVersion: z.number().int().positive().optional(),
   fileKey: z.string().nullable(),
   fileName: z.string(),
   currentPage: PageRefSchema,

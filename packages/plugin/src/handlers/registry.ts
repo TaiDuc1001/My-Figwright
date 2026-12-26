@@ -128,6 +128,8 @@ import { createSetTransform3dHandler } from './set-transform-3d.js';
 import { createSetVariableCodeSyntaxHandler } from './set-variable-code-syntax.js';
 import { createSetVariableValueHandler } from './set-variable-value.js';
 import { createSetVisibleHandler } from './set-visible.js';
+import { createSlidesAuditHandler } from './slides-audit.js';
+import { createSlidesHandlers } from './slides.js';
 import { createSwapComponentHandler } from './swap-component.js';
 import { createCreateTextPathHandler, createSetTextPathHandler } from './text-path.js';
 import { createUngroupNodesHandler } from './ungroup-nodes.js';
@@ -335,5 +337,7 @@ export const createSandboxHandlers = (figmaApi: typeof figma): SandboxHandlers =
     idempotent(cache, undoStep(createBatchHandler(figmaCtx, rawWrites))),
   );
 
+  Object.assign(handlers, createSlidesHandlers(figmaCtx, undoStep));
+  handlers.slides_audit = createSlidesAuditHandler(figmaCtx);
   return handlers;
 };

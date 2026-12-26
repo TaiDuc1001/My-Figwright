@@ -1,6 +1,7 @@
 {
   "name": "@figwright/mcp",
   "version": "0.8.1",
+  "private": true,
   "description": "Free, two-way Figma MCP server. Turn designs into framework-aware code, and push code back to the canvas. Works with Claude Code, Cursor, Codex, and any MCP client.",
   "keywords": [
     "claude-code",
@@ -56,6 +57,6 @@
     "tsdown": "^0.23.11"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": "^24.11.0 || >=26.0.0"
   }
 }

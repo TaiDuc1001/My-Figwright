@@ -14,6 +14,28 @@ export const createGetNodesInfoHandler =
       throw new TypeError('get_nodes_info: nodeIds must be a string[]');
     }
     const ids = nodeIds as readonly string[];
+    if ((params as { boundsOnly?: unknown }).boundsOnly === true) {
+      if (ids.length > 50) throw new RangeError('boundsOnly supports up to 50 nodes');
+      const nodes = await Promise.all(
+        ids.map(async id => {
+          const n = await figmaCtx.getNodeByIdAsync(id);
+          if (!n || !isSceneNode(n)) return null;
+          return {
+            id: n.id,
+            type: n.type,
+            parentId: n.parent?.id,
+            name: n.name,
+            x: n.x,
+            y: n.y,
+            width: n.width,
+            height: n.height,
+            visible: n.visible,
+            ...('rotation' in n ? { rotation: n.rotation } : {}),
+          };
+        }),
+      );
+      return { nodes };
+    }
     // One allowance for every tree: they come back in one result, so it is their sum that has to
     // fit — and that the sandbox has to hold at once.
     const budget = resultCharBudget();

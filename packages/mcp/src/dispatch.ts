@@ -89,13 +89,18 @@ const refuseBatchRefsForOldLeader = async (
   );
 };
 
+const isSlidesWrite = (name: string) =>
+  ['slides_build', 'slides_edit', 'slides_delete', 'slides_view'].includes(name);
+
 export const dispatchTool = async (
   ctx: DispatchContext,
   toolName: string,
   args: unknown,
   opts: DispatchOptions = {},
 ): Promise<unknown> => {
-  const maxAttempts = opts.maxAttempts ?? DEFAULT_DISPATCH_MAX_ATTEMPTS;
+  const maxAttempts = isSlidesWrite(toolName)
+    ? 1
+    : (opts.maxAttempts ?? DEFAULT_DISPATCH_MAX_ATTEMPTS);
   const retryDelayMs = opts.retryDelayMs ?? DEFAULT_DISPATCH_RETRY_DELAY_MS;
   const log = ctx.log ?? ((): void => {});
 
@@ -332,7 +337,7 @@ export const dispatchTargeted = async (
   try {
     return await dispatchTool(ctx, toolName, args, { ...opts, sessionId: target.sessionId });
   } catch (err) {
-    if (!isPinnedSessionGone(err)) throw err;
+    if (isSlidesWrite(toolName) || !isPinnedSessionGone(err)) throw err;
     // Throws (with the file named, and what is connected instead) when the binding cannot be
     // recovered — deliberately, because the fallback would be another file's nodes. It can only
     // answer undefined for an unbound process, which this one is not.

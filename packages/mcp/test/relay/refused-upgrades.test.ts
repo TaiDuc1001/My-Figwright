@@ -1,3 +1,4 @@
+import { DEFAULT_PORT } from '@figwright/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -62,7 +63,7 @@ describe('userAgentRefusalNotice', () => {
     // The leader is the one that checks, so the escape hatch has to reach it: set on every
     // server, not only on the one the user happens to be talking to.
     expect(notice).toContain('every Figwright MCP server');
-    expect(notice).toContain('holding port 3055');
+    expect(notice).toContain(`holding port ${DEFAULT_PORT}`);
     expect(notice).toContain('github.com/awdr74100/figwright/issues');
   });
 

@@ -7,7 +7,6 @@ import {
 } from '../../protocol/editor-context.js';
 
 describe('editorLimitation', () => {
-  // The manifest claims three editors; two of them can't do what the tool surface assumes.
   it('describes what Dev Mode and FigJam refuse', () => {
     expect(editorLimitation('dev')).toContain('blocks every write');
     // Annotations are the writes Dev Mode allows (with a style's description), measured.
@@ -45,10 +44,11 @@ describe('editorLimitation', () => {
     expect(editorLimitation('figma')).toBeNull();
   });
 
-  // `slides` and `buzz` exist in the plugin typings but not in our manifest, so the plugin can't be
-  // running there. Anything unrecognised is treated as unremarkable rather than guessed at.
+  it('points Slides users to the read-only tool', () => {
+    expect(editorLimitation('slides')).toContain('slides_read');
+  });
+
   it('stays silent for editors the manifest never opts into', () => {
-    expect(editorLimitation('slides')).toBeNull();
     expect(editorLimitation('buzz')).toBeNull();
     expect(editorLimitation('')).toBeNull();
   });

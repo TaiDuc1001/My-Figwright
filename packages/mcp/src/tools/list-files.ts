@@ -11,7 +11,7 @@ export const listFilesTool: ToolSpec = {
   name: LIST_FILES_TOOL_NAME,
   description:
     'Return every Figma file that currently has the Figwright plugin open, as { files: [{ sessionId, ' +
-    'fileName, currentPage, pluginVersion, routed, bound, duplicateName?, error? }] }. More than one ' +
+    'fileName, currentPage, pluginVersion, editorType?, slidesReadVersion?, routed, bound, duplicateName?, error? }] }. More than one ' +
     'entry means more than one file is reachable, and calls follow whichever one the user last ' +
     'touched (routed: true) — which changes under you when they switch tabs. Claim one with ' +
     'use_file so this agent stays in it. bound marks the file this agent has claimed. ' +
@@ -31,6 +31,8 @@ export const listFilesTool: ToolSpec = {
  * to, and which one this agent has claimed.
  */
 export interface ConnectedFile {
+  editorType?: string;
+  slidesReadVersion?: number;
   sessionId: string;
   fileKey: string | null;
   fileName: string | null;
@@ -48,6 +50,8 @@ export interface ConnectedFile {
 
 /** One session after asking its plugin what file it is in. */
 export interface ProbedSession {
+  editorType?: string;
+  slidesReadVersion?: number;
   /** The session with `fileName` / `pageName` replaced by the plugin's own answer when it gave one. */
   session: PluginSessionInfo;
   fileKey: string | null;
@@ -107,6 +111,10 @@ export const probeSessions = async (
         if (file === undefined) throw new Error('plugin returned no file');
         return {
           session: { ...session, fileName: file.fileName, pageName: file.currentPage.name },
+          ...(file.editorType !== undefined ? { editorType: file.editorType } : {}),
+          ...(file.slidesReadVersion !== undefined
+            ? { slidesReadVersion: file.slidesReadVersion }
+            : {}),
           fileKey: file.fileKey,
           currentPage: file.currentPage,
         };
@@ -151,6 +159,8 @@ export const handleListFiles = async (
     // Assigned rather than spread so the key is absent (not `undefined`) on the happy path, which
     // is what keeps it out of the JSON the agent reads.
     if (probed.error !== undefined) file.error = probed.error;
+    if (probed.editorType !== undefined) file.editorType = probed.editorType;
+    if (probed.slidesReadVersion !== undefined) file.slidesReadVersion = probed.slidesReadVersion;
     return file;
   });
 

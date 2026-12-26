@@ -1,10 +1,10 @@
+import { z } from 'zod';
 // Single source of truth for what the MCP server advertises and which tools are writes. index.ts
 // registers every spec with McpServer (which generates the advertised JSON Schema from each Zod
 // inputSchema); the write set is derived from `kind`, not maintained by hand. A registry test asserts
 // these stay in sync with the plugin's handler map so a new tool can't be half-wired.
 
-import { z } from 'zod';
-
+import { designSpecs } from '../design/extras.js';
 import { addComponentPropertyTool } from './add-component-property.js';
 import { addPageTool } from './add-page.js';
 import { addVariableModeTool } from './add-variable-mode.js';
@@ -144,6 +144,10 @@ import { setVariableCodeSyntaxTool } from './set-variable-code-syntax.js';
 import { setVariableValueTool } from './set-variable-value.js';
 import { setVectorTool } from './set-vector.js';
 import { setVisibleTool } from './set-visible.js';
+import { slidesAuditTool } from './slides-audit.js';
+import { slidesBuildTool, slidesSourceTool } from './slides-build.js';
+import { slidesReadTool } from './slides-read.js';
+import { slidesDeleteTool, slidesEditTool, slidesViewTool } from './slides.js';
 import type { ToolSpec } from './spec.js';
 import { swapComponentTool } from './swap-component.js';
 import { tokenMapTool } from './token-map.js';
@@ -167,6 +171,9 @@ import { useFileTool } from './use-file.js';
 const DECLARED_TOOL_SPECS: readonly ToolSpec[] = [
   // Reads
   pingTool,
+  slidesReadTool,
+  slidesSourceTool,
+  slidesAuditTool,
   getSelectionTool,
   getDocumentTool,
   getNodeTool,
@@ -205,6 +212,10 @@ const DECLARED_TOOL_SPECS: readonly ToolSpec[] = [
   iconMapTool,
   designDiffTool,
   // Writes
+  slidesBuildTool,
+  slidesEditTool,
+  slidesDeleteTool,
+  slidesViewTool,
   setFillsTool,
   setTextTool,
   setTextPropertiesTool,
@@ -345,10 +356,14 @@ const DECLARED_TOOL_SPECS: readonly ToolSpec[] = [
  * server-injected fields it has to declare completely, and closing it has a fail-closed failure
  * mode of its own that wants its own evidence.
  */
-const strictArgs = (spec: ToolSpec): ToolSpec => ({
-  ...spec,
-  inputSchema: z.strictObject(spec.inputSchema.shape),
-});
+const strictArgs = (spec: ToolSpec): ToolSpec => {
+  const def = spec.inputSchema.def as { catchall?: { def?: { type?: string } } };
+  if (def.catchall?.def?.type === 'never') return spec;
+  return {
+    ...spec,
+    inputSchema: z.strictObject(spec.inputSchema.shape),
+  };
+};
 
 export const ALL_TOOL_SPECS: readonly ToolSpec[] = DECLARED_TOOL_SPECS.map(strictArgs);
 
@@ -359,3 +374,5 @@ export const ALL_TOOL_SPECS: readonly ToolSpec[] = DECLARED_TOOL_SPECS.map(stric
 export const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
   ALL_TOOL_SPECS.filter(spec => spec.kind === 'write').map(spec => spec.name),
 );
+
+export const EXPOSED_TOOL_SPECS = [...ALL_TOOL_SPECS, ...designSpecs];

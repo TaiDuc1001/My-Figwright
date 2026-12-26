@@ -58,6 +58,10 @@ const HEAVY_TOOLS: ReadonlySet<string> = new Set([
   // Timing out mid-rollback reports a timeout for a call that did finish, and discards the one
   // answer the caller needs: whether the document was left changed.
   'batch',
+  'slides_build',
+  'slides_edit',
+  'slides_delete',
+  'slides_audit',
 ]);
 
 /** Base budget `B`: how long the Figma sandbox itself may take. Used by the UI → sandbox bridge. */

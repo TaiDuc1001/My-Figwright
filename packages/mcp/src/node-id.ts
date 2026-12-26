@@ -62,6 +62,8 @@ export const STRING_ID_FIELDS = [
   'fromNodeId',
   'startNodeId',
   'endNodeId',
+  'contentId',
+  'frameId',
 ] as const;
 
 /**
@@ -87,16 +89,18 @@ export const normalizeIdArgs = <T>(args: T): T => {
     }
   }
 
-  if (Array.isArray(record.nodeIds)) {
-    const ids = record.nodeIds;
-    let changed = false;
-    const mapped = ids.map(id => {
-      if (typeof id !== 'string') return id;
-      const normalized = normalizeNodeId(id);
-      if (normalized !== id) changed = true;
-      return normalized;
-    });
-    if (changed) ensure().nodeIds = mapped;
+  for (const arrayField of ['nodeIds', 'contentIds'] as const) {
+    const rawIds = record[arrayField];
+    if (Array.isArray(rawIds)) {
+      let changed = false;
+      const mapped = rawIds.map(id => {
+        if (typeof id !== 'string') return id;
+        const normalized = normalizeNodeId(id);
+        if (normalized !== id) changed = true;
+        return normalized;
+      });
+      if (changed) ensure()[arrayField] = mapped;
+    }
   }
 
   return (out ?? args) as T;

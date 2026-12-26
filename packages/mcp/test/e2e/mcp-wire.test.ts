@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { leaderLockPath } from '../../src/election/leader-lock.js';
 import { PROMPT_DEFINITIONS } from '../../src/prompts/registry.js';
 import { annotationsFor } from '../../src/tools/annotations.js';
-import { ALL_TOOL_SPECS } from '../../src/tools/registry.js';
+import { EXPOSED_TOOL_SPECS } from '../../src/tools/registry.js';
 import { toToolDefinition } from '../tool-schema.js';
 import { closeSocket, connectFakePlugin, onText } from './_helpers.js';
 
@@ -68,11 +68,11 @@ class WireClient {
   port = 0;
 
   /** `port`: join a relay port something else already holds (a fake leader), instead of a free one. */
-  async start(port?: number): Promise<void> {
+  async start(port?: number, profile = ''): Promise<void> {
     port ??= await freePort();
     this.port = port;
     const child = spawn(process.execPath, [DIST_ENTRY], {
-      env: { ...process.env, FIGWRIGHT_PORT: String(port) },
+      env: { ...process.env, FIGWRIGHT_PORT: String(port), MY_FIGWRIGHT_PROFILE: profile },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.child = child;
@@ -201,9 +201,82 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
     await client?.stop();
   });
 
+  it('offers the edit profile with internal dependencies kept available', async () => {
+    const c = new WireClient();
+    await c.start(undefined, 'edit');
+    try {
+      await c.handshake(LATEST_CLIENT_PROTOCOL);
+      const names = (((await c.send('tools/list')).result?.tools ?? []) as AdvertisedTool[]).map(
+        t => t.name,
+      );
+      expect(names).toContain('slides_build');
+      expect(names).toContain('design_bounds');
+      expect(names).not.toContain('get_nodes_info');
+      const plugin = await connectFakePlugin({
+        port: c.port,
+        handlers: {
+          get_nodes_info: params => ({
+            nodes: [
+              {
+                id: '1:2',
+                name: (params as { boundsOnly?: boolean }).boundsOnly ? 'compact' : 'full',
+                type: 'FRAME',
+                x: 0,
+                y: 0,
+                width: 1,
+                height: 1,
+              },
+            ],
+          }),
+        },
+      });
+      try {
+        const res = await c.send('tools/call', {
+          name: 'design_bounds',
+          arguments: { nodeIds: ['1:2'] },
+        });
+        expect(JSON.stringify(res.result)).toContain('compact');
+      } finally {
+        closeSocket(plugin);
+      }
+    } finally {
+      await c.stop();
+    }
+  }, 30000);
+  it('limits the optional Slides profile to presentation and support tools', async () => {
+    const focused = new WireClient();
+    await focused.start(undefined, 'slides');
+    try {
+      const init = await focused.handshake(LATEST_CLIENT_PROTOCOL);
+      expect(init.instructions).toContain('slides_build');
+      const response = await focused.send('tools/list');
+      const names = ((response.result?.tools ?? []) as AdvertisedTool[]).map(t => t.name);
+      expect(names.toSorted()).toEqual(
+        [
+          'ping',
+          'list_files',
+          'use_file',
+          'get_screenshot',
+          'save_screenshots',
+          'export_pdf',
+          'slides_read',
+          'slides_edit',
+          'slides_delete',
+          'slides_view',
+          'slides_build',
+          'slides_source',
+          'slides_audit',
+        ].toSorted(),
+      );
+      expect(tools.some(t => t.name === 'create_frame')).toBe(true);
+    } finally {
+      await focused.stop();
+    }
+  });
+
   it('negotiates the protocol version and advertises its capabilities', () => {
     expect(initResult.protocolVersion).toBe(LATEST_CLIENT_PROTOCOL);
-    expect(initResult.serverInfo).toMatchObject({ name: 'figwright' });
+    expect(initResult.serverInfo).toMatchObject({ name: 'my-figwright' });
     // Both primitives Figwright serves must be advertised, or a client never lists them.
     expect(initResult.capabilities).toMatchObject({ tools: {}, prompts: {} });
   });
@@ -239,7 +312,9 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
   });
 
   it('advertises exactly the registered tool set', () => {
-    expect(tools.map(t => t.name).toSorted()).toEqual(ALL_TOOL_SPECS.map(s => s.name).toSorted());
+    expect(tools.map(t => t.name).toSorted()).toEqual(
+      EXPOSED_TOOL_SPECS.map(s => s.name).toSorted(),
+    );
   });
 
   it('advertises each tool with the JSON Schema its spec declares', () => {
@@ -247,7 +322,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
     // SDK release that changes schema generation — the failure mode with no other gate in the repo.
     // Report the first real difference rather than a bare list of names: when this fails, what
     // matters is *how* the generated schema moved, and that is what the next audit needs to read.
-    const mismatched = ALL_TOOL_SPECS.flatMap(spec => {
+    const mismatched = EXPOSED_TOOL_SPECS.flatMap(spec => {
       const advertised = tools.find(t => t.name === spec.name);
       const expected = toToolDefinition(spec);
       if (advertised === undefined) return [{ tool: spec.name, got: '<not advertised>', want: '' }];
@@ -295,7 +370,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
   });
 
   it('advertises annotations derived from each spec', () => {
-    const mismatched = ALL_TOOL_SPECS.filter(
+    const mismatched = EXPOSED_TOOL_SPECS.filter(
       spec =>
         JSON.stringify(tools.find(t => t.name === spec.name)?.annotations) !==
         JSON.stringify(annotationsFor(spec)),
@@ -478,6 +553,76 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
     }
   }, 30_000);
 
+  it('runs Design reads, safe patches and metrics in the same MCP process', async () => {
+    const server = new WireClient();
+    await server.start();
+    await server.handshake(LATEST_CLIENT_PROTOCOL);
+    const node = {
+      id: '1:2',
+      type: 'TEXT',
+      name: 'Original',
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 80,
+      fontName: { family: 'Inter', style: 'Regular' },
+      fontSize: 12,
+      fills: [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }],
+    };
+    const writes: unknown[] = [];
+    const plugin = await connectFakePlugin({
+      port: server.port,
+      handlers: {
+        list_files: () => ({
+          files: [{ fileName: 'Design', currentPage: { id: '1:1', name: 'Page' } }],
+        }),
+        get_nodes_info: () => ({ nodes: [node] }),
+        get_design_context: () => ({ nodes: [node] }),
+        scan_nodes_by_types: () => ({ nodes: [{ ...node, type: 'FRAME', parentId: '1:1' }] }),
+        batch: params => {
+          writes.push(params);
+          return { ok: true, results: [{ ok: true }] };
+        },
+      },
+    });
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const r = await server.send('tools/call', { name, arguments: args });
+      const content = r.result?.content as { text: string }[];
+      expect(r.result?.isError).not.toBe(true);
+      return JSON.parse(content[0]!.text);
+    };
+    try {
+      const layer = { nodeId: '1:2' };
+      expect((await call('design_page_summary')).total).toBe(1);
+      expect((await call('design_tree', layer)).items[0].bounds).toEqual([10, 20, 100, 80]);
+      expect((await call('design_bounds', { nodeIds: ['1:2'] })).nodes[0].id).toBe('1:2');
+      expect(await call('design_styles', layer)).toMatchObject({
+        colors: { total: 1 },
+        typography: { total: 1 },
+      });
+      expect(await call('design_styles', { ...layer, include: 'colors' })).not.toHaveProperty(
+        'typography',
+      );
+      expect((await call('design_audit', layer)).issues).toEqual([]);
+      const summary = await call('design_changes', { ...layer, summaryOnly: true });
+      expect(summary).not.toHaveProperty('added');
+      expect(summary.counts.added).toBe(1);
+      const { token } = summary;
+      const patch = { ...layer, token, updates: [{ nodeId: '1-2', x: 30, y: 20 }] };
+      const { ops } = await call('design_patch', patch);
+      expect(ops).toEqual([{ tool: 'set_position', params: { nodeId: '1:2', x: 30 } }]);
+      expect((await call('design_validate_batch', { ops })).checked).toBe(1);
+      expect(writes).toHaveLength(0);
+      expect((await call('design_patch', { ...patch, apply: true })).applied).toBe(true);
+      expect(writes).toEqual([{ ops, requestId: expect.any(String) }]);
+      expect((await call('design_stats')).tools).toContainEqual(
+        expect.objectContaining({ tool: 'design_patch' }),
+      );
+    } finally {
+      closeSocket(plugin);
+      await server.stop();
+    }
+  }, 30000);
   it('hands a Motion variable alias to the plugin with its id, direct and in a batch', async () => {
     // A schema member that parsed the alias but stripped `id` would still accept the call; only what
     // reaches the plugin shows the binding survived the SDK's parse and the relay.
@@ -882,7 +1027,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
       const result = await old.handshake(OLDEST_CLIENT_PROTOCOL);
       expect(result.protocolVersion).toBe(OLDEST_CLIENT_PROTOCOL);
       const res = await old.send('tools/list');
-      expect((res.result?.tools as unknown[] | undefined)?.length).toBe(ALL_TOOL_SPECS.length);
+      expect((res.result?.tools as unknown[] | undefined)?.length).toBe(EXPOSED_TOOL_SPECS.length);
     } finally {
       await old.stop();
     }
@@ -906,7 +1051,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
 
       // The same registrations must serve both eras — a modern client sees the identical tool set.
       const res = await modern.send('tools/list', { _meta: meta });
-      expect((res.result?.tools as unknown[] | undefined)?.length).toBe(ALL_TOOL_SPECS.length);
+      expect((res.result?.tools as unknown[] | undefined)?.length).toBe(EXPOSED_TOOL_SPECS.length);
 
       // ...but the method set is not the same: 2026-07-28 deleted `ping`, so the era has to
       // withhold it. Serving it here would mean era selection degraded into a union of both

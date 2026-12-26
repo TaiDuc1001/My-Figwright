@@ -20,8 +20,12 @@ export const placeNode = async (
       throw new Error(`${tool}: parent ${parentId} not found or cannot contain children`);
     }
   }
+  placeResolvedNode(parent as BaseNode & ChildrenMixin, node, tool);
+};
+
+export const placeResolvedNode = (parent: ChildrenMixin, node: SceneNode, tool: string): void => {
   try {
-    (parent as BaseNode & ChildrenMixin).appendChild(node);
+    parent.appendChild(node);
   } catch (error) {
     node.remove();
     const reason = error instanceof Error ? error.message : String(error);

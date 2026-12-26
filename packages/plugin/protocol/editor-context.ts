@@ -1,12 +1,11 @@
 /**
  * What the plugin API actually offers in each editor `manifest.json` claims.
  *
- * The manifest lists three editors — `figma`, `figjam`, `dev` — but the API is not the same in all
- * three, and nothing in the type system says so: `figma.createFrame()` compiles everywhere and
- * throws in two of them. `figma.editorType` is the only thing that knows, and until this module
- * existed only the Motion handlers consulted it, so the other ~100 handlers met FigJam and Dev Mode
- * by throwing whatever the plugin API happened to throw. The manifest had been claiming three
- * editors while the code was written for one.
+ * The preview also lists Slides. The API differs across editors even though `figma.createFrame()`
+ * compiles everywhere and throws in two of them. `figma.editorType` is the only thing that knows,
+ * and until this module existed only the Motion handlers consulted it, so the other ~100 handlers
+ * met FigJam and Dev Mode by throwing whatever the plugin API happened to throw. The manifest had
+ * been claiming three editors while the code was written for one.
  *
  * It lives in `protocol/` for the same reason `panel-control.ts` does: both execution contexts need
  * it and neither owns it. The sandbox appends the limitation to handler errors so an agent can
@@ -56,8 +55,7 @@
  *   raw errors ("not a function") say nothing about the editor at all. That makes the suffix carry
  *   more weight here than in Dev Mode, where Figma's own message is already explicit.
  *
- * `slides` and `buzz` exist in the typings but are not in our manifest's `editorType`, so the
- * plugin can never run there — they are omitted rather than guessed at.
+ * Only dedicated Slides tools may write to a presentation.
  */
 interface EditorLimitation {
   sentence: string;
@@ -70,6 +68,11 @@ interface EditorLimitation {
 }
 
 const EDITOR_LIMITATIONS: Readonly<Record<string, EditorLimitation>> = {
+  slides: {
+    sentence:
+      'Use slides_read for slide IDs and order. Use slides_build, slides_edit, slides_delete or slides_view for writes.',
+    refusal: /not a function|not implemented|not available/i,
+  },
   dev: {
     sentence:
       'Dev Mode blocks every write — nodes, pages, variables and styles alike — except ' +

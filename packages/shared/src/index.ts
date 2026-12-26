@@ -10,6 +10,8 @@ export * from './queries.js';
 export * from './result-budget.js';
 export * from './rpc.js';
 export * from './serialized-node.js';
+export * from './slides.js';
+export * from './slide-content.js';
 export * from './styles.js';
 export * from './tool-budgets.js';
 export * from './variables.js';
