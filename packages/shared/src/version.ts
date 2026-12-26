@@ -126,7 +126,7 @@ export const pluginSkewNotice = (pluginVersion: string, serverVersion: string): 
   `${pluginSkewSummary(pluginVersion, serverVersion)} ` +
   'Arguments added after it was built are silently ignored, which is why nothing in the result ' +
   'itself looks wrong. Update the plugin: download the latest release from ' +
-  'https://github.com/awdr74100/figwright/releases/latest, copy its manifest.json and dist into ' +
+  'https://github.com/TaiDuc1001/My-Figwright/releases/latest, copy its manifest.json and dist into ' +
   'the folder the plugin was imported from, and run the plugin again.';
 
 /**

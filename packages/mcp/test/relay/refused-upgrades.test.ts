@@ -64,7 +64,7 @@ describe('userAgentRefusalNotice', () => {
     // server, not only on the one the user happens to be talking to.
     expect(notice).toContain('every Figwright MCP server');
     expect(notice).toContain(`holding port ${DEFAULT_PORT}`);
-    expect(notice).toContain('github.com/awdr74100/figwright/issues');
+    expect(notice).toContain('github.com/TaiDuc1001/My-Figwright/issues');
   });
 
   it('omits the latest detail when the latest refusal was for another reason', () => {

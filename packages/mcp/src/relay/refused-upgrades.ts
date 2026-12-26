@@ -106,6 +106,6 @@ export const userAgentRefusalNotice = (refused: RefusedUpgrades | null): string 
     'FIGWRIGHT_ALLOW_ANY_ORIGIN=1 in the environment of every Figwright MCP server and restart ' +
     `them — the one holding port ${DEFAULT_PORT} is the one that checks — to connect anyway (it lifts this ` +
     'check, and ping reports while it is set, so remove it once fixed), and report the ' +
-    'User-Agent above at https://github.com/awdr74100/figwright/issues.'
+    'User-Agent above at https://github.com/TaiDuc1001/My-Figwright/issues.'
   );
 };
