@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "figwright": {
-      "command": "node",
-      "args": ["packages/mcp/dist/index.mjs"]
-    }
-  }
-}

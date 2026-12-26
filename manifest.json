@@ -1,0 +1,14 @@
+{
+  "name": "My Figwright",
+  "id": "my-figwright-slides-preview",
+  "api": "1.0.0",
+  "main": "packages/plugin/dist/code.js",
+  "ui": "packages/plugin/dist/index.html",
+  "editorType": ["figma", "figjam", "dev", "slides"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["*"],
+    "reasoning": "The preview uses a local WebSocket relay on 127.0.0.1:3155. Image tools can additionally fetch an image from a user-supplied URL."
+  },
+  "capabilities": ["inspect"]
+}
