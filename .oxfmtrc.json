@@ -6,9 +6,9 @@
     "**/build/**",
     "**/coverage/**",
     "**/*.tsbuildinfo",
-    "**/CHANGELOG.md",
     "pnpm-lock.yaml",
-    ".claude/skills/**"
+    "README.md",
+    ".local/**"
   ],
   "sortTailwindcss": {
     "stylesheet": "packages/plugin/ui/style.css"
