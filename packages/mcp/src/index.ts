@@ -60,6 +60,7 @@ import { handleScanComponents, SCAN_COMPONENTS_TOOL_NAME } from './tools/scan-co
 import { SCAN_NODES_BY_TYPES_TOOL_NAME } from './tools/scan-nodes-by-types.js';
 import { SCAN_TEXT_NODES_TOOL_NAME } from './tools/scan-text-nodes.js';
 import { SEARCH_NODES_TOOL_NAME } from './tools/search-nodes.js';
+import { resolveSvgPath } from './tools/import-svg.js';
 import { resolveSlideAssets } from './tools/slides-build.js';
 import { handleTokenMap, TOKEN_MAP_TOOL_NAME } from './tools/token-map.js';
 import { handleUseFile, USE_FILE_TOOL_NAME } from './tools/use-file.js';
@@ -284,6 +285,7 @@ const createMcpServer = (): McpServer => {
         // Server-only arguments are resolved here, before dispatch, so the sandbox never sees them —
         // including inside a batch, whose ops go to the sandbox without passing their own tool.
         let args = rawArgs;
+        if (spec.name === 'import_svg') args = await resolveSvgPath(rawArgs);
         if (spec.name === 'slides_build') args = await resolveSlideAssets(rawArgs);
         if (IMAGE_PATH_TOOLS.has(spec.name)) args = await resolveImagePath(rawArgs, spec.name);
         if (spec.name === BATCH_TOOL_NAME) args = await resolveBatchImagePaths(rawArgs);

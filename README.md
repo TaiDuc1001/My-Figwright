@@ -33,6 +33,8 @@ My Figwright (`v0.8.1`) bridges MCP clients (Codex, Claude Code, Cursor, etc.) t
 ## Features
 
 ### Core Figma Design, FigJam & Dev Mode
+
+`import_svg` accepts exactly one of inline `svg` or a local UTF-8 `path` ending in `.svg` (up to 3,000,000 bytes), including in `batch`. The MCP server reads the file and forwards markup to the plugin. Use trusted or sanitized files. The header check is not a sanitizer. Restart the MCP client after upgrading to refresh its tool schemas.
 - Bidirectional canvas reading and authoring across frames, text, auto-layout, styles, variables, components, vectors, screenshots, and exports.
 - Multi-file session management via `list_files` and `use_file` (`sessionId`) to prevent writing to the wrong open file.
 

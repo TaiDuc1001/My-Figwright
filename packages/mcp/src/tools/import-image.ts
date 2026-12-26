@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 
 import { z } from 'zod';
 
+import { resolveSvgPath } from './import-svg.js';
 import { SET_IMAGE_FILL_TOOL_NAME } from './set-image-fill.js';
 import type { ToolSpec } from './spec.js';
 
@@ -181,8 +182,11 @@ export const resolveBatchImagePaths = async (
     args.ops.map(async (op: unknown) => {
       if (typeof op !== 'object' || op === null) return op;
       const { tool, params } = op as { tool?: unknown; params?: unknown };
-      if (typeof tool !== 'string' || !IMAGE_PATH_TOOLS.has(tool)) return op;
+      if (tool !== 'import_svg' && (typeof tool !== 'string' || !IMAGE_PATH_TOOLS.has(tool)))
+        return op;
       if (typeof params !== 'object' || params === null) return op;
+      if (tool === 'import_svg')
+        return { ...op, params: await resolveSvgPath(params as Record<string, unknown>) };
       return { ...op, params: await resolveImagePath(params as Record<string, unknown>, tool) };
     }),
   );
