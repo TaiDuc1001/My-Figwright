@@ -4,6 +4,8 @@ This document maps the Southleft reference Slides surface (`references/figma-con
 
 ## Evidence Classification
 
+**Presenter notes** — The public plugin rejected a direct write. The experimental [slides_notes tool](slides-notes.md) uses the native Windows desktop editor instead. It needs foreground keyboard access for writes.
+
 - **Live evidence**: Desktop checks covered layout reuse, reading multiple slides, template pagination, transition updates and export. Upstream observations in the editor table describe earlier versions.
 - **Mock evidence**: Automated Vitest unit/contract tests running against in-memory fake `figma` API objects and Zod schemas (`packages/plugin/test/handlers/slides*.test.ts`, `slide-*.test.ts`, `slides-coverage/slides-coverage.test.ts`, `packages/mcp/test/dispatch.test.ts`, `test/tool-registry.test.ts`).
 - **Untested / Unsupported**: Capabilities that are unverified in a live Figma Slides Desktop session, gated by Figma plan/runtime (`createVideoAsync`), absent from `@figma/plugin-typings` (speaker notes), or intentionally not implemented (native `TableNode` generation in `slides_build`, multi-page PDF merging in `export_pdf`, automatic plugin startup).

@@ -12,9 +12,13 @@
  * here is paid for on every turn — it earns its place only by describing order and intent, never by
  * restating what a tool's own description already says.
  */
-export const SLIDES_INSTRUCTIONS = `Open My Figwright in the presentation. Use list_files and use_file to pin the session. Start with slides_read (compact=true). For text, request contentIds in groups of 25 and follow nextContentCursor. Use slides_build with layouts and textOverrides for independent groups. Use slides_edit for structure. After a timeout, check operationId with slides_read. Never repeat an unknown write. Audit first, then get_screenshot for reviewIds.`;
+const NOTES_INSTRUCTIONS =
+  'For native notes on Windows, pin use_file even for one deck. Use slides_notes read before changing existing text. Get consent for foreground typing. Check uncertain notes with slides_notes status and read before resuming.';
+export const SLIDES_INSTRUCTIONS = `Open My Figwright in the presentation. Use list_files and use_file to pin the session. Start with slides_read (compact=true). For text, request contentIds in groups of 25 and follow nextContentCursor. Use slides_build with layouts and textOverrides for independent groups. Use slides_edit for structure. After a timeout, check operationId with slides_read. Never repeat an unknown write. Audit first, then get_screenshot for reviewIds. ${NOTES_INSTRUCTIONS}`;
 
 export const SERVER_INSTRUCTIONS = `My Figwright connects this codebase to a Figma file in both directions. It needs the plugin open in Figma; \`ping\` reports whether it is.
+
+${NOTES_INSTRUCTIONS}
 
 In Slides, start with \`slides_read\` (compact: true, exportOrder: true, contentIds + contentCursor for bounded multi-slide text). Group structural edits in \`slides_edit\`. Use \`slides_build\` for editable content or template copies (prefer layouts + textOverrides and small batches ~25 slides; use chunked: true only for whole-plan preflight, advancing offset: nextOffset with fresh revision and operationId). After a timeout or unknown outcome, check operationId via \`slides_read\` before retrying. Use \`slides_audit\` then \`get_screenshot\` on reviewIds; use \`slides_view\` for focus and \`slides_delete\` for deletion.
 

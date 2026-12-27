@@ -146,6 +146,7 @@ import { setVectorTool } from './set-vector.js';
 import { setVisibleTool } from './set-visible.js';
 import { slidesAuditTool } from './slides-audit.js';
 import { slidesBuildTool, slidesSourceTool } from './slides-build.js';
+import { slidesNotesTool } from './slides-notes.js';
 import { slidesReadTool } from './slides-read.js';
 import { slidesDeleteTool, slidesEditTool, slidesViewTool } from './slides.js';
 import type { ToolSpec } from './spec.js';
@@ -375,4 +376,4 @@ export const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
   ALL_TOOL_SPECS.filter(spec => spec.kind === 'write').map(spec => spec.name),
 );
 
-export const EXPOSED_TOOL_SPECS = [...ALL_TOOL_SPECS, ...designSpecs];
+export const EXPOSED_TOOL_SPECS = [...ALL_TOOL_SPECS, ...designSpecs, slidesNotesTool];

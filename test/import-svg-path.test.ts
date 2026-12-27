@@ -25,10 +25,10 @@ test('local SVG input expands before single and batch dispatch', async () => {
       { path: 'https://example.org/a.svg' },
       { path: 'file.png' },
     ])
-      await expect(resolveSvgPath(input)).rejects.toThrow();
+      await expect(resolveSvgPath(input)).rejects.toThrow(/import_svg:/);
     for (const content of ['<html/>', '<svg><script/></svg>', 'x'.repeat(3000001)]) {
       await writeFile(path, content);
-      await expect(resolveSvgPath({ path })).rejects.toThrow();
+      await expect(resolveSvgPath({ path })).rejects.toThrow(/INVALID_SVG|INVALID_ASSET_OR_LIMIT/);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });

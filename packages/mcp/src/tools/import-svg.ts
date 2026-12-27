@@ -53,6 +53,7 @@ export async function resolveSvgPath(args: Record<string, unknown>) {
     const bytes = Buffer.alloc(info.size);
     let offset = 0;
     while (offset < bytes.length) {
+      // eslint-disable-next-line no-await-in-loop -- each short read determines the next buffer offset
       const { bytesRead } = await file.read(bytes, offset, bytes.length - offset, null);
       if (!bytesRead) throw Error('Incomplete SVG');
       offset += bytesRead;

@@ -212,6 +212,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
       const readme = readFileSync(join(import.meta.dirname, '../../../../README.md'), 'utf8');
       expect(readme).toContain(`${names.length}-tool catalog`);
       expect(names).toContain('slides_build');
+      expect(names).toContain('slides_notes');
       expect(names).toContain('design_bounds');
       expect(names).not.toContain('get_nodes_info');
       const plugin = await connectFakePlugin({
@@ -262,6 +263,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
           'save_screenshots',
           'export_pdf',
           'slides_read',
+          'slides_notes',
           'slides_edit',
           'slides_delete',
           'slides_view',
@@ -369,6 +371,7 @@ describe.skipIf(!existsSync(DIST_ENTRY))('MCP wire contract (built dist)', () =>
     expect(advertised('analyze_project')).toEqual({ readOnlyHint: true });
     expect(advertised('set_fills')).toEqual({ readOnlyHint: false, destructiveHint: false });
     expect(advertised('delete_nodes')).toEqual({ readOnlyHint: false, destructiveHint: true });
+    expect(advertised('slides_notes')).toEqual({ readOnlyHint: false, destructiveHint: true });
   });
 
   it('advertises annotations derived from each spec', () => {

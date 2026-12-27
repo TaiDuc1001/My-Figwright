@@ -49,6 +49,7 @@ import {
   resolveBatchImagePaths,
   resolveImagePath,
 } from './tools/import-image.js';
+import { resolveSvgPath } from './tools/import-svg.js';
 import { handleListFiles, LIST_FILES_TOOL_NAME } from './tools/list-files.js';
 import { captureNotices, withRoutingNotice, withSkewNotice } from './tools/notices.js';
 import { formatPingResult, handlePing, pingTool } from './tools/ping.js';
@@ -60,8 +61,8 @@ import { handleScanComponents, SCAN_COMPONENTS_TOOL_NAME } from './tools/scan-co
 import { SCAN_NODES_BY_TYPES_TOOL_NAME } from './tools/scan-nodes-by-types.js';
 import { SCAN_TEXT_NODES_TOOL_NAME } from './tools/scan-text-nodes.js';
 import { SEARCH_NODES_TOOL_NAME } from './tools/search-nodes.js';
-import { resolveSvgPath } from './tools/import-svg.js';
 import { resolveSlideAssets } from './tools/slides-build.js';
+import { createNotesHandler } from './tools/slides-notes.js';
 import { handleTokenMap, TOKEN_MAP_TOOL_NAME } from './tools/token-map.js';
 import { handleUseFile, USE_FILE_TOOL_NAME } from './tools/use-file.js';
 import { checkBatchOps } from './tools/wire-schema.js';
@@ -257,6 +258,10 @@ const createMcpServer = (): McpServer => {
   );
 
   const handlers = new Map<string, ToolHandler>();
+  const notes = createNotesHandler({
+    files: async () => handleListFiles(await listSessions(), dispatchToSession),
+    dispatch: dispatchToSession,
+  });
   const design = slidesOnly
     ? null
     : new DesignTools(
@@ -340,11 +345,13 @@ const createMcpServer = (): McpServer => {
           spec.name,
           await captureNotices(
             () =>
-              invoke(
-                spec.name === BATCH_TOOL_NAME || spec.name === 'design_validate_batch'
-                  ? normalizeBatchOpIds(normalizeIdArgs(args))
-                  : normalizeIdArgs(args),
-              ),
+              spec.name === 'slides_notes'
+                ? notes(args, extractTargetScope(ctx), ctx.mcpReq.signal).then(textResult)
+                : invoke(
+                    spec.name === BATCH_TOOL_NAME || spec.name === 'design_validate_batch'
+                      ? normalizeBatchOpIds(normalizeIdArgs(args))
+                      : normalizeIdArgs(args),
+                  ),
             (result, notices) =>
               withSkewNotice(withRoutingNotice(result, notices.routing), notices.skew),
           ),

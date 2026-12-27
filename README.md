@@ -39,6 +39,7 @@ My Figwright (`v0.8.1`) bridges MCP clients (Codex, Claude Code, Cursor, etc.) t
 - Multi-file session management via `list_files` and `use_file` (`sessionId`) to prevent writing to the wrong open file.
 
 ### Figma Slides (`slides_*`)
+- **[`slides_notes`](./docs/slides-notes.md)** reads native Presenter Notes and can set, append or clear plain text for up to 50 slides per call. On Windows x64 with English Figma Desktop, reading can run in the background. Writes temporarily take keyboard focus.
 - **`slides_read`**: Page-tree deck overview (`compact`, `transitions`, `contentId`/`contentIds` with `contentCursor`, `exportOrder` excluding skipped slides, and `operationId` outcome lookup).
 - **`slides_build`**: Create, clone (`templateId`), or update slides in place with reusable `layouts` / `textOverrides`, themes, local assets resolved once per batch, slot conflict checks, and bounded `chunked: true` mode (up to 100 specs).
 - **`slides_edit`, `slides_view`, `slides_delete`**: Row/section operations, reordering, skip toggles, transitions, `grid` / `single-slide` view switching, slide focus, and preview-first deletion with per-call Figma undo (`commitUndo()`).
@@ -52,7 +53,7 @@ Built-in helpers for token-efficient Design inspection, snapshot-verified update
 - **`design_audit`, `design_validate_batch`, `design_stats`**: Heuristic geometry/contrast/connector checks, pre-write safety checks, and local SQLite tool telemetry (`%LOCALAPPDATA%\My Figwright\history.sqlite` on Windows, or `MY_FIGWRIGHT_DB=:memory:`).
 
 ### Choosing tools and profiles
-- Set `MY_FIGWRIGHT_PROFILE=edit` for a 30-tool catalog covering Slides, compact Design reads, patches, batch editing and basic creation. Use the default full profile for advanced tools. Profiles change discovery only.
+- Set `MY_FIGWRIGHT_PROFILE=edit` for a 31-tool catalog covering Slides, compact Design reads, patches, batch editing and basic creation. Use the default full profile for advanced tools. Profiles change discovery only.
 - For placement use `design_bounds` with up to 50 IDs. The plugin skips descendants. For hierarchy use `design_tree`. Use `get_design_context` for full styling and code generation.
 - Before a patch, request `design_changes({nodeId, summaryOnly:true})` for a short-lived token and counts. Omit `summaryOnly` to review individual changes. Use `design_diff` for a persistent code-generation baseline.
 - Read text using `slides_read` with `contentIds` in groups of up to 25. Follow `nextContentCursor` with the same IDs and fields. For template copies, include cloned descendants and slot edits in the 500-node budget. Use `chunked:true` and continue at `nextOffset` with a fresh revision and operation ID when needed.
@@ -130,6 +131,8 @@ After updating the source, run `pnpm.cmd install --frozen-lockfile` and `pnpm.cm
 ## [Documentation](./docs/)
 
 For Figma Slides, see [supported features, limitations and test coverage](./docs/slides-coverage.md) and [preview and export order](./docs/slides-export.md).
+
+[Presenter notes on Windows](./docs/slides-notes.md) explains how to use `slides_notes` with Figma Desktop. Writes require foreground keyboard access.
 
 The [Windows ZIP guide](./docs/install-preview.md) and [guide to switching back to upstream Figwright](./docs/rollback.md) apply to the optional preview distribution. For a Git checkout, follow [Setup](#setup).
 

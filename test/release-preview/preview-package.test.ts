@@ -28,6 +28,7 @@ const REQUIRED_SLIDES_TOOLS = [
   'slides_read',
   'slides_build',
   'slides_audit',
+  'slides_notes',
   'slides_source',
   'slides_edit',
   'slides_delete',
